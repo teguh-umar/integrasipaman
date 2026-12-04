@@ -2,7 +2,7 @@
 // Standalone. Run: C:\php\php.exe glpi/plugins/integrasipaman/tests/assetsections_test.php
 //
 // Covers the move of this plugin's two Computer tabs into the shared
-// "PGN Suite" asset tab (suite contract v1 r1).
+// "ICT Tools" asset tab (suite contract v1 r1).
 //
 // The failure this file exists for is silent: sections() returning a
 // section whose `render` names a method that does not exist, or whose key

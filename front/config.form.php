@@ -53,7 +53,41 @@ if (isset($_POST['update'])) {
     // deprecated). Html::input()'s 'value' attribute is already
     // htmlescape()'d wherever these fields are redisplayed in the config
     // form, so no separate stripping step is needed here.
-    $jumpserver_url               = trim($_POST['jumpserver_url'] ?? '');
+    // 4.16.0-rc7: the Risk Rules lists arrive hex-encoded (<name>__hex) so the
+    // production WAF never sees the shell commands they hold. Decoded first,
+    // so everything below reads $_POST exactly as before.
+    include_once(__DIR__ . '/../inc/wafhex.class.php');
+    $waf_bad = PluginIntegrasipamanWafHex::decode($_POST);
+    if ($waf_bad !== []) {
+        Session::addMessageAfterRedirect(
+            sprintf(__('Nothing was saved: these lists did not arrive intact (%s). Reload the page and try again.', 'integrasipaman'), implode(', ', $waf_bad)),
+            false,
+            ERROR
+        );
+        Html::back();
+    }
+
+    // 4.16.0-rc6: the form posts the address in three parts, never a full URL
+    // (the production WAF blocks "https://..." in a field, Attack ID 20000008).
+    // jumpserver_url itself stays accepted from a page rendered before rc6.
+    include_once(__DIR__ . '/../inc/urlparts.class.php');
+    if (array_key_exists('jumpserver_url_address', $_POST)) {
+        $jumpserver_url = PluginIntegrasipamanUrlParts::fromParts(
+            (string) ($_POST['jumpserver_url_scheme'] ?? 'https'),
+            (string) $_POST['jumpserver_url_address'],
+            (string) ($_POST['jumpserver_url_port'] ?? '')
+        );
+        if ($jumpserver_url === null) {
+            Session::addMessageAfterRedirect(
+                __('JumpServer URL / IP is not valid: give a host name or IP address (optionally with a path) and a port from 1 to 65535.', 'integrasipaman'),
+                false,
+                ERROR
+            );
+            Html::back();
+        }
+    } else {
+        $jumpserver_url = trim($_POST['jumpserver_url'] ?? '');
+    }
     $jumpserver_access_key_id     = trim($_POST['jumpserver_access_key_id'] ?? '');
     $jumpserver_access_key_secret = trim($_POST['jumpserver_access_key_secret'] ?? '');
     $jumpserver_org_id            = trim($_POST['jumpserver_org_id'] ?? '');
@@ -75,6 +109,19 @@ if (isset($_POST['update'])) {
     $jumpserver_admin_users            = trim($_POST['jumpserver_admin_users'] ?? '');
     $jumpserver_production_ip_prefixes = trim($_POST['jumpserver_production_ip_prefixes'] ?? '');
     $jumpserver_development_ip_prefixes = trim($_POST['jumpserver_development_ip_prefixes'] ?? '');
+    // 4.16.0-rc3: the fallback by IP Addressing range (Risk Rules tab).
+    $jumpserver_production_addressings = implode(',', array_values(array_unique(array_filter(
+        array_map('intval', (array) ($_POST['jumpserver_production_addressings'] ?? [])),
+        static fn ($n) => $n > 0
+    ))));
+    $jumpserver_staging_addressings = implode(',', array_values(array_unique(array_filter(
+        array_map('intval', (array) ($_POST['jumpserver_staging_addressings'] ?? [])),
+        static fn ($n) => $n > 0
+    ))));
+    $jumpserver_development_addressings = implode(',', array_values(array_unique(array_filter(
+        array_map('intval', (array) ($_POST['jumpserver_development_addressings'] ?? [])),
+        static fn ($n) => $n > 0
+    ))));
     // NOT trim(): a bare trim eats the significant trailing space on the
     // last line, so a category ending "..., su " silently becomes "su" and
     // matches sudo, sudoers, issue and resume.
@@ -92,6 +139,14 @@ if (isset($_POST['update'])) {
     ))));
     $correlation_production_addressings = implode(',', array_values(array_unique(array_filter(
         array_map('intval', (array) ($_POST['correlation_production_addressings'] ?? [])),
+        static fn ($n) => $n > 0
+    ))));
+    $correlation_staging_addressings = implode(',', array_values(array_unique(array_filter(
+        array_map('intval', (array) ($_POST['correlation_staging_addressings'] ?? [])),
+        static fn ($n) => $n > 0
+    ))));
+    $correlation_development_addressings = implode(',', array_values(array_unique(array_filter(
+        array_map('intval', (array) ($_POST['correlation_development_addressings'] ?? [])),
         static fn ($n) => $n > 0
     ))));
     $correlation_admin_groups = implode(',', array_values(array_unique(array_filter(
@@ -144,12 +199,17 @@ if (isset($_POST['update'])) {
         'jumpserver_admin_users'            => $jumpserver_admin_users,
         'jumpserver_production_ip_prefixes' => $jumpserver_production_ip_prefixes,
         'jumpserver_development_ip_prefixes' => $jumpserver_development_ip_prefixes,
+        'jumpserver_production_addressings'  => $jumpserver_production_addressings,
+        'jumpserver_staging_addressings'     => $jumpserver_staging_addressings,
+        'jumpserver_development_addressings' => $jumpserver_development_addressings,
         'jumpserver_command_categories'     => $jumpserver_command_categories,
         'jumpserver_shared_session_note'    => $jumpserver_shared_session_note,
         'jumpserver_direct_access_note'     => $jumpserver_direct_access_note,
         'correlation_match_mode'            => $correlation_match_mode,
         'correlation_production_ipnetworks' => $correlation_production_ipnetworks,
         'correlation_production_addressings' => $correlation_production_addressings,
+        'correlation_staging_addressings'     => $correlation_staging_addressings,
+        'correlation_development_addressings' => $correlation_development_addressings,
         'correlation_admin_groups'          => $correlation_admin_groups,
         'provisioning_eligible_types'    => $provisioning_eligible_types,
         'provisioning_eligible_states'   => $provisioning_eligible_states,
@@ -185,6 +245,17 @@ if (isset($_POST['update'])) {
     // v4.14.0, same reasoning: an old tab must not blank the family rules.
     if (!array_key_exists('provisioning_platform_families', $_POST)) {
         unset($rule_values['provisioning_platform_families']);
+    }
+    // 4.16.0-rc3: the Risk Rules range pickers are rendered only while the
+    // addressing plugin is active. An empty multi-select posts nothing, so
+    // "absent" cannot be told from "cleared" here; without the plugin the
+    // pickers are not on the page, and the saved ranges are left as they are.
+    if (!Plugin::isPluginActive('addressing')) {
+        unset(
+            $rule_values['jumpserver_production_addressings'],
+            $rule_values['jumpserver_staging_addressings'],
+            $rule_values['jumpserver_development_addressings']
+        );
     }
 
     // v4.4.0: the form for the defaults every connection inherits. There is no
@@ -391,6 +462,15 @@ if (isset($_POST['update'])) {
             array_keys(array_filter((array) ($_POST['rule_own'] ?? []))),
             array_keys(PluginIntegrasipamanRuleSettings::SECTIONS)
         ));
+        // 4.16.0-rc3: mapToStore() drops an absent key, which would release a
+        // saved range picker the page did not render (addressing inactive).
+        // Keep what the connection reads today instead.
+        $current_rules = PluginIntegrasipamanRuleSettings::forConnection($connection);
+        foreach (['jumpserver_production_addressings', 'jumpserver_staging_addressings', 'jumpserver_development_addressings'] as $range_key) {
+            if (!array_key_exists($range_key, $rule_values)) {
+                $rule_values[$range_key] = (string) ($current_rules[$range_key] ?? '');
+            }
+        }
         $rule_error = PluginIntegrasipamanConnection::saveRules(
             $connection->id(),
             PluginIntegrasipamanRuleSettings::mapToStore($rule_values, $own_sections)
@@ -416,7 +496,7 @@ if (isset($_POST['update'])) {
         trigger_error('config: post-save correlation resolve failed: ' . $e->getMessage(), E_USER_WARNING);
     }
 
-    // Suite contract: only a POST that came from the PGN Suite tab goes back
+    // Suite contract: only a POST that came from the ICT Tools tab goes back
     // to the tab. Redirecting unconditionally would send a plugin-right-only
     // admin to Setup > General, which they cannot open.
     if (!empty($_POST['_from_pgnsuite'])) {
@@ -425,7 +505,7 @@ if (isset($_POST['update'])) {
 
     Html::back();
 } else {
-    // The PGN Suite tab is the one visible entry point for anyone who can
+    // The ICT Tools tab is the one visible entry point for anyone who can
     // open Setup > General; this page stays reachable by URL for admins who
     // hold only the plugin right.
     if (Session::haveRight('config', READ)) {

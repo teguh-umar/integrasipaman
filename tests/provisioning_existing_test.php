@@ -31,15 +31,15 @@ $fails = 0;
 function check($cond, $msg) { global $fails; echo ($cond ? "PASS " : "FAIL ") . $msg . "\n"; if (!$cond) $fails++; }
 
 $hosts = [
-    ['jms_id' => 'h-1', 'name' => 'VM-APP-07', 'address' => '10.0.0.157'],
+    ['jms_id' => 'h-1', 'name' => 'VM-SERVER-02', 'address' => '10.0.0.157'],
     ['jms_id' => 'h-2', 'name' => 'VM-WEB-01', 'address' => '10.0.0.20'],
 ];
 
 // --- matchExisting: pure -------------------------------------------------
-check(($P::matchExisting('VM-APP-07', '10.0.0.157', $hosts)['jms_id'] ?? null) === 'h-1', 'same name and address: found');
+check(($P::matchExisting('VM-SERVER-02', '10.0.0.157', $hosts)['jms_id'] ?? null) === 'h-1', 'same name and address: found');
 check(($P::matchExisting('vm-app-07-renamed', '10.0.0.157', $hosts)['jms_id'] ?? null) === 'h-1', 'address alone is enough');
-check(($P::matchExisting('vm-app-07', '10.0.0.99', $hosts)['jms_id'] ?? null) === 'h-1', 'name alone is enough, case-insensitive');
-check(($P::matchExisting(' VM-APP-07 ', '', $hosts)['jms_id'] ?? null) === 'h-1', 'surrounding spaces in the GLPI name do not hide it');
+check(($P::matchExisting('vm-server-02', '10.0.0.99', $hosts)['jms_id'] ?? null) === 'h-1', 'name alone is enough, case-insensitive');
+check(($P::matchExisting(' VM-SERVER-02 ', '', $hosts)['jms_id'] ?? null) === 'h-1', 'surrounding spaces in the GLPI name do not hide it');
 check($P::matchExisting('VM-NEW-01', '10.0.0.200', $hosts) === null, 'neither matches: not existing');
 check($P::matchExisting('', '', $hosts) === null, 'no name and no address never matches an empty host field');
 check($P::matchExisting('VM-NEW-01', '10.0.0.200', [['jms_id' => 'h-x', 'name' => '', 'address' => '']]) === null,
@@ -48,8 +48,8 @@ check(($P::matchExisting('VM-WEB-01', '10.0.0.157', $hosts)['jms_id'] ?? null) =
     'name and address point at two hosts: the address wins (it is what a Send would collide on)');
 
 // --- existingHost: reads the pulled host list of THIS connection --------
-$DB->results = [[['jms_id' => 'h-1', 'name' => 'VM-APP-07', 'address' => '10.0.0.157']]];
-$found = $P::existingHost('VM-APP-07', '10.0.0.157');
+$DB->results = [[['jms_id' => 'h-1', 'name' => 'VM-SERVER-02', 'address' => '10.0.0.157']]];
+$found = $P::existingHost('VM-SERVER-02', '10.0.0.157');
 $q = $DB->requests[0];
 check(($found['jms_id'] ?? null) === 'h-1', 'existingHost finds the pulled host');
 check(($q['FROM'] ?? null) === 'glpi_plugin_jumpserver_hosts', 'existingHost reads glpi_plugin_jumpserver_hosts');
@@ -91,8 +91,8 @@ check($posExisting !== false && $posTargets !== false && $posExisting < $posTarg
 check(preg_match('/if \(!\$is_resend\) \{\s*\$existing = \$P::existingHost\(/', $body) === 1,'only a first Send is refused; a Resend of our own host is not');
 
 // hostsMatching(): the queue loads the host list once per connection.
-$all = [['jms_id' => 'h-1', 'name' => 'VM-APP-07', 'address' => '10.0.0.157']];
-check(($P::matchExisting('VM-APP-07', '', $all)['jms_id'] ?? null) === 'h-1', 'matchExisting works on a preloaded list');
+$all = [['jms_id' => 'h-1', 'name' => 'VM-SERVER-02', 'address' => '10.0.0.157']];
+check(($P::matchExisting('VM-SERVER-02', '', $all)['jms_id'] ?? null) === 'h-1', 'matchExisting works on a preloaded list');
 
 echo $fails === 0 ? "ALL PASS\n" : "$fails FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

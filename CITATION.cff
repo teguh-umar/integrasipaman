@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you reuse this software, please cite it as below."
+title: "JumpServer Integration Dashboard"
+type: software
+abstract: "Connects GLPI to JumpServer PAM instances through their REST API, pulls audit data on a schedule and adds risk evaluation and correlation to GLPI assets."
+authors:
+  - given-names: Teguh
+    family-names: DHAMAR
+repository-code: "https://github.com/teguh-umar/integrasipaman"
+license: GPL-3.0-or-later
+version: "4.16.0"
+date-released: "2026-12-04"
+keywords:
+  - glpi
+  - glpi-plugin
+  - jumpserver
+  - pam
+  - audit

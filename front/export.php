@@ -96,7 +96,7 @@ function jumpserver_export_columns(): array
         __('Resource Type', 'integrasipaman'),
         __('Resource', 'integrasipaman'),
         // No separate "Asset" column: it was tried in 4.5.2-rc2 and dropped.
-        // For an asset, `resource` already reads "VM-APP-07(10.0.0.160)",
+        // For an asset, `resource` already reads "VM-SERVER-30(10.99.10.160)",
         // so the column was a verbatim copy of Resource on the 3% of rows
         // that had one and empty on the other 97% - duplication, not
         // information. Narrowing the log to asset activity is a filter on

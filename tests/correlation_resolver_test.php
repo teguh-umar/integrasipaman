@@ -53,7 +53,14 @@ class FakeDB {
         if (str_contains($from, 'assetmap'))    return new ArrayIterator($this->tables['assetmap'] ?? []);
         if (str_contains($from, 'usermap'))     return new ArrayIterator($this->tables['usermap'] ?? []);
         if (str_contains($from, 'ipnetworks'))  return new ArrayIterator($this->tables['ipnetworks'] ?? []);
-        if (str_contains($from, 'addressing'))  return new ArrayIterator($this->tables['addressing'] ?? []);
+        if (str_contains($from, 'addressing')) {
+            // Filter by WHERE id like the real query, so production, staging
+            // and development ranges loaded from one fixture stay apart.
+            $ids  = array_map('intval', (array) ($q['WHERE']['id'] ?? []));
+            $rows = array_values(array_filter($this->tables['addressing'] ?? [],
+                fn ($r) => $ids === [] || in_array((int) $r['id'], $ids, true)));
+            return new ArrayIterator($rows);
+        }
         if (str_contains($from, 'ipaddresses')) {
             $w  = $q['WHERE'] ?? [];
             // The production query keys this qualified (glpi_ipaddresses.name)
@@ -212,7 +219,7 @@ function run_asset(array $settings, array $tables): array {
     ];
 }
 
-$prod_net = [['id' => 7, 'address' => '10.0.0.0', 'netmask' => '255.255.255.0']];
+$prod_net = [['id' => 7, 'address' => '10.99.10.0', 'netmask' => '255.255.255.0']];
 $settings_ipnet = [
     'correlation_match_mode' => 'ip_only',
     'correlation_production_ipnetworks' => '7',
@@ -223,7 +230,7 @@ $settings_ipnet = [
 ];
 
 $r = run_asset($settings_ipnet, [
-    'assetmap' => [['id' => 1, 'asset' => 'web01(10.0.0.5)', 'parsed_name' => 'web01', 'parsed_ip' => '10.0.0.5', 'is_manual' => 0, 'asset_class' => '']],
+    'assetmap' => [['id' => 1, 'asset' => 'web01(10.99.10.5)', 'parsed_name' => 'web01', 'parsed_ip' => '10.99.10.5', 'is_manual' => 0, 'asset_class' => '']],
     'ipnetworks' => $prod_net, 'ipaddr_by_ip' => [], 'computers' => [],
 ]);
 check($r === ['method' => 'ipnet', 'class' => 'production', 'computers_id' => 0], "ip_only + IP in prod net -> ipnet/production (got " . json_encode($r) . ")");
@@ -249,20 +256,21 @@ check($r === ['method' => 'unresolved', 'class' => '', 'computers_id' => 0], "no
 // Leaving them unmapped would do the OPPOSITE: with no assetmap row there is
 // no class, the prefix fallback matches nothing, the result is '' and every
 // high-risk command on them scores MEDIUM. Staging would become the loudest
-// thing in the report. So they are STATED as development, not left unstated.
+// thing in the report. So they are STATED, not left unstated: as development
+// until 4.16.0, as their own class 'staging' (also LOW) since.
 // 60 of 615 assets on this VM carry the marker; 55 of those were unresolved.
 $r = run_asset($settings_ipnet, [
     'assetmap' => [['id' => 1, 'asset' => 'APP-STG-01(172.16.9.9)', 'parsed_name' => 'APP-STG-01', 'parsed_ip' => '172.16.9.9', 'is_manual' => 0, 'asset_class' => '']],
     'ipnetworks' => $prod_net, 'ipaddr_by_ip' => [], 'computers' => [],
 ]);
-check($r === ['method' => 'staging_name', 'class' => 'development', 'computers_id' => 0],
-      "a STG name with no other evidence -> staging_name/development (got " . json_encode($r) . ")");
+check($r === ['method' => 'staging_name', 'class' => 'staging', 'computers_id' => 0],
+      "a STG name with no other evidence -> staging_name/staging (4.16.0) (got " . json_encode($r) . ")");
 
 $r = run_asset($settings_ipnet, [
     'assetmap' => [['id' => 1, 'asset' => 'db-stag-7(172.16.9.10)', 'parsed_name' => 'db-stag-7', 'parsed_ip' => '172.16.9.10', 'is_manual' => 0, 'asset_class' => '']],
     'ipnetworks' => $prod_net, 'ipaddr_by_ip' => [], 'computers' => [],
 ]);
-check($r === ['method' => 'staging_name', 'class' => 'development', 'computers_id' => 0],
+check($r === ['method' => 'staging_name', 'class' => 'staging', 'computers_id' => 0],
       "STAG matches too, and case does not matter (got " . json_encode($r) . ")");
 
 // The rule must NOT override production evidence. A production box whose name
@@ -271,7 +279,7 @@ check($r === ['method' => 'staging_name', 'class' => 'development', 'computers_i
 // A staging box wrongly called production only costs noise. The asymmetry
 // decides it, the same way it decides the prefix tie-break.
 $r = run_asset($settings_ipnet, [
-    'assetmap' => [['id' => 1, 'asset' => 'WEB-STG-9(10.0.0.5)', 'parsed_name' => 'WEB-STG-9', 'parsed_ip' => '10.0.0.5', 'is_manual' => 0, 'asset_class' => '']],
+    'assetmap' => [['id' => 1, 'asset' => 'WEB-STG-9(10.99.10.5)', 'parsed_name' => 'WEB-STG-9', 'parsed_ip' => '10.99.10.5', 'is_manual' => 0, 'asset_class' => '']],
     'ipnetworks' => $prod_net, 'ipaddr_by_ip' => [], 'computers' => [],
 ]);
 check($r === ['method' => 'ipnet', 'class' => 'production', 'computers_id' => 0],
@@ -286,23 +294,130 @@ $r = run_asset($settings_ipnet, [
 check($r === ['method' => 'unresolved', 'class' => '', 'computers_id' => 0],
       "a name with no marker is still unresolved (got " . json_encode($r) . ")");
 
+// --- 4.16.0: staging and development ranges from Tools > IP Addressing -----
+// RFC 5737 / private test ranges only. Range 9 production, 10 staging, 11 dev.
+$env_addr = [
+    ['id' => 9,  'begin_ip' => '10.99.18.0', 'end_ip' => '10.99.19.254'],
+    ['id' => 10, 'begin_ip' => '10.99.30.0', 'end_ip' => '10.99.30.254'],
+    ['id' => 11, 'begin_ip' => '10.99.40.0', 'end_ip' => '10.99.41.254'],
+];
+$se = $settings_ipnet;
+$se['correlation_production_ipnetworks']   = '';
+$se['correlation_production_addressings']  = '9';
+$se['correlation_staging_addressings']     = '10';
+$se['correlation_development_addressings'] = '11';
+$se['jumpserver_production_ip_prefixes']   = '';
+$asset = fn (string $n, string $ip) => [['id' => 1, 'asset' => "$n($ip)", 'parsed_name' => $n, 'parsed_ip' => $ip, 'is_manual' => 0, 'asset_class' => '']];
+
+$r = run_asset($se, ['assetmap' => $asset('app1', '10.99.30.7'), 'ipnetworks' => [], 'ipaddr_by_ip' => [], 'computers' => [], 'addressing' => $env_addr]);
+check($r === ['method' => 'addr_range', 'class' => 'staging', 'computers_id' => 0], "IP in a staging range -> addr_range/staging (got " . json_encode($r) . ")");
+
+$r = run_asset($se, ['assetmap' => $asset('dev1', '10.99.41.3'), 'ipnetworks' => [], 'ipaddr_by_ip' => [], 'computers' => [], 'addressing' => $env_addr]);
+check($r === ['method' => 'addr_range', 'class' => 'development', 'computers_id' => 0], "IP in a development range -> addr_range/development (got " . json_encode($r) . ")");
+
+$r = run_asset($se, ['assetmap' => $asset('ot1', '10.99.18.40'), 'ipnetworks' => [], 'ipaddr_by_ip' => [], 'computers' => [], 'addressing' => $env_addr]);
+check($r === ['method' => 'addr_range', 'class' => 'production', 'computers_id' => 0], "production range still production with staging/dev ranges set (got " . json_encode($r) . ")");
+
+// Overlap: one range picked as both production and staging. Production wins,
+// the same asymmetry as the prefix tie-break.
+$so = $se; $so['correlation_staging_addressings'] = '9';
+$r = run_asset($so, ['assetmap' => $asset('ot2', '10.99.18.41'), 'ipnetworks' => [], 'ipaddr_by_ip' => [], 'computers' => [], 'addressing' => $env_addr]);
+check($r === ['method' => 'addr_range', 'class' => 'production', 'computers_id' => 0], "a range picked as production AND staging -> production (got " . json_encode($r) . ")");
+
+// Staging and development overlap: staging is tested first.
+$so = $se; $so['correlation_development_addressings'] = '10';
+$r = run_asset($so, ['assetmap' => $asset('app2', '10.99.30.8'), 'ipnetworks' => [], 'ipaddr_by_ip' => [], 'computers' => [], 'addressing' => $env_addr]);
+check($r === ['method' => 'addr_range', 'class' => 'staging', 'computers_id' => 0], "a range picked as staging AND development -> staging (got " . json_encode($r) . ")");
+
+// A production prefix beats a staging range.
+$so = $se; $so['jumpserver_production_ip_prefixes'] = "10.99.30.\n";
+$r = run_asset($so, ['assetmap' => $asset('app3', '10.99.30.9'), 'ipnetworks' => [], 'ipaddr_by_ip' => [], 'computers' => [], 'addressing' => $env_addr]);
+check($r === ['method' => 'prefix_fallback', 'class' => 'production', 'computers_id' => 0], "a production prefix beats a staging range (got " . json_encode($r) . ")");
+
+// A development range beats the STG name (range evidence before name guess),
+// and an IP outside every range with no marker stays unresolved.
+$r = run_asset($se, ['assetmap' => $asset('WEB-STG-3', '10.99.40.5'), 'ipnetworks' => [], 'ipaddr_by_ip' => [], 'computers' => [], 'addressing' => $env_addr]);
+check($r === ['method' => 'addr_range', 'class' => 'development', 'computers_id' => 0], "a development range beats the STG name (got " . json_encode($r) . ")");
+$r = run_asset($se, ['assetmap' => $asset('plain', '10.99.50.5'), 'ipnetworks' => [], 'ipaddr_by_ip' => [], 'computers' => [], 'addressing' => $env_addr]);
+check($r === ['method' => 'unresolved', 'class' => '', 'computers_id' => 0], "outside every range -> unresolved (got " . json_encode($r) . ")");
+
+// No staging/dev ranges configured: behaviour is exactly 4.15 (no new queries matter).
+$r = run_asset($s0 = array_diff_key($se, ['correlation_staging_addressings' => 1, 'correlation_development_addressings' => 1]),
+    ['assetmap' => $asset('app4', '10.99.30.7'), 'ipnetworks' => [], 'ipaddr_by_ip' => [], 'computers' => [], 'addressing' => $env_addr]);
+check($r === ['method' => 'unresolved', 'class' => '', 'computers_id' => 0], "settings without staging/dev ranges behave as before (got " . json_encode($r) . ")");
+
+// --- 4.16.0-rc3: Risk Rules fallback ranges (separate from Correlation's) ----
+// Range 12 (10.99.60.x) and 13 (10.99.70.x) are only ever picked on Risk Rules.
+$fb_addr = array_merge($env_addr, [
+    ['id' => 12, 'begin_ip' => '10.99.60.1', 'end_ip' => '10.99.61.254'],
+    ['id' => 13, 'begin_ip' => '10.99.70.0', 'end_ip' => '10.99.70.254'],
+]);
+$sf = $se;
+$sf['jumpserver_staging_addressings']     = '12';
+$sf['jumpserver_development_addressings'] = '13';
+
+$r = run_asset($sf, ['assetmap' => $asset('tools1', '10.99.60.40'), 'ipnetworks' => [], 'ipaddr_by_ip' => [], 'computers' => [], 'addressing' => $fb_addr]);
+check($r === ['method' => 'prefix_fallback', 'class' => 'staging', 'computers_id' => 0], "IP in a Risk Rules staging range -> prefix_fallback/staging (got " . json_encode($r) . ")");
+
+$r = run_asset($sf, ['assetmap' => $asset('dev9', '10.99.70.9'), 'ipnetworks' => [], 'ipaddr_by_ip' => [], 'computers' => [], 'addressing' => $fb_addr]);
+check($r === ['method' => 'prefix_fallback', 'class' => 'development', 'computers_id' => 0], "IP in a Risk Rules development range -> prefix_fallback/development (got " . json_encode($r) . ")");
+
+// The VM case: hybrid_name finds the Computer by name, its GLPI IP is outside
+// every range, so the Correlation ranges miss. The Risk Rules range is tested
+// against the parsed IP, like the prefixes, and classifies it.
+$sh = $sf; $sh['correlation_match_mode'] = 'hybrid_name';
+$sh['correlation_staging_addressings'] = '12';   // picked on Correlation too
+$r = run_asset(array_diff_key($sh, ['jumpserver_staging_addressings' => 1]), [
+    'assetmap' => $asset('VM-TOOLS', '10.99.60.40'), 'ipnetworks' => [], 'ipaddr_by_ip' => [],
+    'computers' => [['id' => 77, 'name' => 'VM-TOOLS']], 'ipaddr_by_computer' => [['name' => '172.16.5.5']], 'addressing' => $fb_addr]);
+check($r === ['method' => 'unresolved', 'class' => '', 'computers_id' => 77], "hybrid_name: a Correlation staging range misses when the Computer's GLPI IP is elsewhere (got " . json_encode($r) . ")");
+$r = run_asset($sh, [
+    'assetmap' => $asset('VM-TOOLS', '10.99.60.40'), 'ipnetworks' => [], 'ipaddr_by_ip' => [],
+    'computers' => [['id' => 77, 'name' => 'VM-TOOLS']], 'ipaddr_by_computer' => [['name' => '172.16.5.5']], 'addressing' => $fb_addr]);
+check($r === ['method' => 'prefix_fallback', 'class' => 'staging', 'computers_id' => 77], "hybrid_name: the Risk Rules staging range classifies it by the parsed IP (got " . json_encode($r) . ")");
+
+// Precedence. A Correlation range is tested first: Correlation staging beats a
+// Risk Rules development range on the same IP.
+$sp = $sf; $sp['jumpserver_development_addressings'] = '10';
+$r = run_asset($sp, ['assetmap' => $asset('app5', '10.99.30.5'), 'ipnetworks' => [], 'ipaddr_by_ip' => [], 'computers' => [], 'addressing' => $fb_addr]);
+check($r === ['method' => 'addr_range', 'class' => 'staging', 'computers_id' => 0], "a Correlation staging range beats a Risk Rules development range (got " . json_encode($r) . ")");
+// A Risk Rules production range is a production fallback: it beats a Correlation staging range.
+$sp = $sf; $sp['jumpserver_production_addressings'] = '10';
+$r = run_asset($sp, ['assetmap' => $asset('app6', '10.99.30.6'), 'ipnetworks' => [], 'ipaddr_by_ip' => [], 'computers' => [], 'addressing' => $fb_addr]);
+check($r === ['method' => 'prefix_fallback', 'class' => 'production', 'computers_id' => 0], "a Risk Rules production range beats a Correlation staging range (got " . json_encode($r) . ")");
+// GLPI production evidence still beats every fallback.
+$sp = $sf; $sp['jumpserver_staging_addressings'] = '9';
+$r = run_asset($sp, ['assetmap' => $asset('ot3', '10.99.18.42'), 'ipnetworks' => [], 'ipaddr_by_ip' => [], 'computers' => [], 'addressing' => $fb_addr]);
+check($r === ['method' => 'addr_range', 'class' => 'production', 'computers_id' => 0], "a Correlation production range beats a Risk Rules staging range (got " . json_encode($r) . ")");
+
+// classFor() itself, the one fallback rule riskeval also uses.
+$fbr = ['production' => [['id' => 1, 'begin' => ip2long('192.0.2.0'), 'end' => ip2long('192.0.2.255')]],
+        'staging'    => [['id' => 2, 'begin' => ip2long('198.51.100.0'), 'end' => ip2long('198.51.100.255')]],
+        'development'=> [['id' => 3, 'begin' => ip2long('203.0.113.0'), 'end' => ip2long('203.0.113.255')]]];
+check($C::classFor('192.0.2.9', [], [], $fbr) === 'production', 'classFor: production fallback range');
+check($C::classFor('198.51.100.9', [], [], $fbr) === 'staging', 'classFor: staging fallback range');
+check($C::classFor('203.0.113.9', [], [], $fbr) === 'development', 'classFor: development fallback range');
+check($C::classFor('198.51.100.9', ['198.51.'], [], $fbr) === 'production', 'classFor: a production prefix beats a staging range');
+check($C::classFor('10.1.1.1', [], [], $fbr) === '' && $C::classFor('', [], [], $fbr) === '',
+      'classFor: outside every range, or no IP, stays unclassified');
+
 // IP Addressing plugin range: parsed IP inside begin_ip..end_ip -> addr_range/1
 $s = $settings_ipnet;
 $s['correlation_production_ipnetworks'] = '';           // no core IPNetwork
 $s['correlation_production_addressings'] = '9';         // "Production OT" range
 $s['jumpserver_production_ip_prefixes'] = '';
 $r = run_asset($s, [
-    'assetmap' => [['id' => 1, 'asset' => 'ot01(10.0.18.40)', 'parsed_name' => 'ot01', 'parsed_ip' => '10.0.18.40', 'is_manual' => 0, 'asset_class' => '']],
+    'assetmap' => [['id' => 1, 'asset' => 'ot01(10.99.18.40)', 'parsed_name' => 'ot01', 'parsed_ip' => '10.99.18.40', 'is_manual' => 0, 'asset_class' => '']],
     'ipnetworks' => [], 'ipaddr_by_ip' => [], 'computers' => [],
-    'addressing' => [['id' => 9, 'begin_ip' => '10.0.18.0', 'end_ip' => '10.0.19.254']],
+    'addressing' => [['id' => 9, 'begin_ip' => '10.99.18.0', 'end_ip' => '10.99.19.254']],
 ]);
 check($r === ['method' => 'addr_range', 'class' => 'production', 'computers_id' => 0], "IP in addressing range -> addr_range/production (got " . json_encode($r) . ")");
 
 // IP just outside the addressing range -> unresolved
 $r = run_asset($s, [
-    'assetmap' => [['id' => 1, 'asset' => 'x(10.0.20.1)', 'parsed_name' => 'x', 'parsed_ip' => '10.0.20.1', 'is_manual' => 0, 'asset_class' => '']],
+    'assetmap' => [['id' => 1, 'asset' => 'x(10.99.20.1)', 'parsed_name' => 'x', 'parsed_ip' => '10.99.20.1', 'is_manual' => 0, 'asset_class' => '']],
     'ipnetworks' => [], 'ipaddr_by_ip' => [], 'computers' => [],
-    'addressing' => [['id' => 9, 'begin_ip' => '10.0.18.0', 'end_ip' => '10.0.19.254']],
+    'addressing' => [['id' => 9, 'begin_ip' => '10.99.18.0', 'end_ip' => '10.99.19.254']],
 ]);
 check($r === ['method' => 'unresolved', 'class' => '', 'computers_id' => 0], "IP outside addressing range -> unresolved/'' (got " . json_encode($r) . ")");
 
@@ -310,7 +425,7 @@ $s = $settings_ipnet; $s['correlation_match_mode'] = 'name_only';
 $r = run_asset($s, [
     'assetmap' => [['id' => 1, 'asset' => 'web01(192.168.1.9)', 'parsed_name' => 'web01', 'parsed_ip' => '192.168.1.9', 'is_manual' => 0, 'asset_class' => '']],
     'ipnetworks' => $prod_net, 'ipaddr_by_ip' => [], 'computers' => [['id' => 42]],
-    'ipaddr_by_computer' => [['name' => '10.0.0.50']],
+    'ipaddr_by_computer' => [['name' => '10.99.10.50']],
 ]);
 check($r === ['method' => 'computer_ip', 'class' => 'production', 'computers_id' => 42], "name_only + computer IP in prod net -> computer_ip/production (got " . json_encode($r) . ")");
 
@@ -391,10 +506,10 @@ check((int) Config::$vals['correlation_maps_generation'] === 1, "verdict flip (p
 
 // I1 residual: a first resolve to production that AGREES with the prefix
 // fallback must NOT bump (Piece 2 already classified those commands prod).
-$s = $settings_ipnet; $s['jumpserver_production_ip_prefixes'] = "10.0.0.\n"; // prefix would also say prod
+$s = $settings_ipnet; $s['jumpserver_production_ip_prefixes'] = "10.99.10.\n"; // prefix would also say prod
 $db = new FakeDB();
 Config::$vals = $s;
-$db->tables = ['assetmap' => [['id' => 1, 'asset' => 'fresh(10.0.0.7)', 'parsed_name' => 'fresh', 'parsed_ip' => '10.0.0.7',
+$db->tables = ['assetmap' => [['id' => 1, 'asset' => 'fresh(10.99.10.7)', 'parsed_name' => 'fresh', 'parsed_ip' => '10.99.10.7',
     'is_manual' => 0, 'asset_class' => '']],  // no last_resolved_at -> first resolve
     'ipnetworks' => $prod_net, 'usermap' => [], 'distinct_asset' => [], 'distinct_user' => [], 'ipaddr_by_ip' => [], 'computers' => []];
 $GLOBALS['DB'] = $db;
@@ -406,7 +521,7 @@ check((int) Config::$vals['correlation_maps_generation'] === 0,
 $s = $settings_ipnet; $s['jumpserver_production_ip_prefixes'] = "10.200.0.\n"; // prefix says NOT prod
 $db = new FakeDB();
 Config::$vals = $s;
-$db->tables = ['assetmap' => [['id' => 1, 'asset' => 'fresh2(10.0.0.7)', 'parsed_name' => 'fresh2', 'parsed_ip' => '10.0.0.7',
+$db->tables = ['assetmap' => [['id' => 1, 'asset' => 'fresh2(10.99.10.7)', 'parsed_name' => 'fresh2', 'parsed_ip' => '10.99.10.7',
     'is_manual' => 0, 'asset_class' => '']],
     'ipnetworks' => $prod_net, 'usermap' => [], 'distinct_asset' => [], 'distinct_user' => [], 'ipaddr_by_ip' => [], 'computers' => []];
 $GLOBALS['DB'] = $db;
@@ -417,7 +532,7 @@ check((int) Config::$vals['correlation_maps_generation'] === 1,
 // no bump when nothing classification-relevant changed
 Config::$vals = $settings_ipnet;
 $db = new FakeDB();
-$db->tables = ['assetmap' => [['id' => 1, 'asset' => 'steady(10.0.0.5)', 'parsed_name' => 'steady', 'parsed_ip' => '10.0.0.5',
+$db->tables = ['assetmap' => [['id' => 1, 'asset' => 'steady(10.99.10.5)', 'parsed_name' => 'steady', 'parsed_ip' => '10.99.10.5',
     'is_manual' => 0, 'asset_class' => 'production', 'ipnetworks_id' => 7, 'computers_id' => 0, 'resolve_method' => 'ipnet', 'last_resolved_at' => '2026-08-30 00:00:00']],
     'ipnetworks' => $prod_net, 'usermap' => [], 'distinct_asset' => [], 'distinct_user' => [], 'ipaddr_by_ip' => [], 'computers' => []];
 $GLOBALS['DB'] = $db;
@@ -434,16 +549,16 @@ check($C::mapsGeneration() === 6, 'bumpGeneration increments');
 // but bails before writing (deadline in the past)
 Config::$vals = $settings_ipnet;
 $db = new FakeDB();
-$db->tables = ['assetmap' => [['id' => 1, 'asset' => 'a(10.0.0.5)', 'parsed_name' => 'a', 'parsed_ip' => '10.0.0.5', 'is_manual' => 0, 'asset_class' => '']],
+$db->tables = ['assetmap' => [['id' => 1, 'asset' => 'a(10.99.10.5)', 'parsed_name' => 'a', 'parsed_ip' => '10.99.10.5', 'is_manual' => 0, 'asset_class' => '']],
     'ipnetworks' => $prod_net, 'usermap' => [], 'distinct_asset' => [], 'distinct_user' => [], 'ipaddr_by_ip' => [], 'computers' => []];
 $GLOBALS['DB'] = $db;
 $C::resolveAll(0.0000001);
 check($db->updates === [], "past deadline -> row loop breaks before any write");
 
 // --- hybrid_name: match the Computer by NAME before falling back to the IP ---
-// The production case this exists for (GLPI-SERVER, 2026-09-23): two Computers
-// carry 10.0.0.207. IP-first takes the lowest id and attributes the asset
-// VM-IPA-REPL-01 to the Computer vm-wm-tc-01, so one server's PAM access
+// The production case this exists for (VM-SERVER-22, 2026-09-23): two Computers
+// carry 10.99.10.207. IP-first takes the lowest id and attributes the asset
+// VM-SERVER-27 to the Computer vm-server-38, so one server's PAM access
 // history is filed under another. Name-first stops at the Computer that
 // actually bears the name.
 function run_asset_full(array $settings, array $tables): array {
@@ -458,14 +573,14 @@ function run_asset_full(array $settings, array $tables): array {
 
 $shared_ip_tables = [
     'assetmap' => [[
-        'id' => 1, 'asset' => 'VM-IPA-REPL-01(10.0.0.207)',
-        'parsed_name' => 'VM-IPA-REPL-01', 'parsed_ip' => '10.0.0.207',
+        'id' => 1, 'asset' => 'VM-SERVER-27(10.99.10.207)',
+        'parsed_name' => 'VM-SERVER-27', 'parsed_ip' => '10.99.10.207',
         'is_manual' => 0, 'asset_class' => '',
     ]],
     'ipnetworks'         => [],
     'ipaddr_by_ip'       => [['mainitems_id' => 1566]],  // WRONG Computer, lowest id on that IP
     'ipaddr_by_computer' => [],
-    'computers'          => [['id' => 9001]],            // the Computer actually named VM-IPA-REPL-01
+    'computers'          => [['id' => 9001]],            // the Computer actually named VM-SERVER-27
 ];
 
 $s = $settings_ipnet; $s['correlation_production_ipnetworks'] = ''; $s['correlation_match_mode'] = 'ip_only';
@@ -678,8 +793,8 @@ check($nolink_checked >= 2,
 // claim that the address is still current. Locked rows are the likeliest
 // to hold a stale address precisely because nothing revisits them.
 //
-// Real shape from production: PAMAN said 10.0.14.136, GLPI said
-// 10.0.3.136 - same host octet, different third. Fixtures use RFC 5737.
+// Real shape from production: PAMAN said 10.99.14.136, GLPI said
+// 10.99.3.136 - same host octet, different third. Fixtures use RFC 5737.
 /**
  * Runs only the mismatch pass. Returns [assetmap id => ip_mismatch written].
  *

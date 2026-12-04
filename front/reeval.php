@@ -23,8 +23,15 @@ Session::checkLoginUser();
 include_once(__DIR__ . '/../inc/profile.class.php');
 Session::checkRight(PluginIntegrasipamanProfile::RIGHT_CONFIG, UPDATE);
 
+// A GET here is a reload of the result page, a bookmark, or the login redirect
+// after an expired session replaying the old URL. It runs nothing (the work is
+// POST-only, CSRF-checked). 4.16.0-rc5: back to Setup with a note instead of
+// GLPI 11's BadRequest error page, which read as a crash.
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-    Html::displayErrorAndDie(__('This action must be triggered from the "Re-evaluate now" button on the configuration page.', 'integrasipaman'));
+    Session::addMessageAfterRedirect(
+        __('Nothing was re-evaluated: press "Re-evaluate now" on this page to run it.', 'integrasipaman')
+    );
+    Html::redirect(Plugin::getWebDir('integrasipaman') . '/front/config.form.php');
 }
 
 // No manual Session::checkCSRF() here: GLPI's Kernel-level CheckCsrfListener

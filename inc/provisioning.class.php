@@ -614,7 +614,7 @@ class PluginIntegrasipamanProvisioning extends CommonDBTM
     /**
      * Which payload fields have moved since the asset was last sent.
      *
-     * Returns names, not a boolean, because "VM-HQ-WEB-03: name, address"
+     * Returns names, not a boolean, because "VM-SERVER-25: name, address"
      * tells an admin whether to resend; "this asset has drifted" does not.
      *
      * @param array<string, mixed> $sent    The payload as last pushed to PAMAN.

@@ -45,7 +45,7 @@ namespace {
     $entry = [
         'id'         => 'f2b1c0de-0000-4000-8000-000000000001',
         'user'       => 'Sample User 25(sample.user25-e)',
-        'asset'      => 'VM-STAG-WEBSITE(10.0.6.127)',
+        'asset'      => 'VM-SERVER-36(10.0.6.127)',
         'account'    => 'Manual Input(appuser)',
         'protocol'   => 'ssh',
         'type'       => ['value' => 'normal', 'label' => 'Normal'],
@@ -102,7 +102,7 @@ namespace {
     // Everything the older columns did must still hold.
     $r = $T::mapSessionEntry($entry);
     check($r['duration'] === 2697, 'the duration still parses to seconds');
-    check($r['asset'] === 'VM-STAG-WEBSITE(10.0.6.127)', 'the asset is unchanged');
+    check($r['asset'] === 'VM-SERVER-36(10.0.6.127)', 'the asset is unchanged');
     check($r['jms_id'] === 'f2b1c0de-0000-4000-8000-000000000001', 'and the dedup key');
 
     echo $fails === 0 ? "\nALL PASS\n" : "\n$fails FAILURE(S)\n";

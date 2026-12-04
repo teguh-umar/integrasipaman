@@ -1,9 +1,9 @@
 <?php
 
 /**
- * This plugin's sections inside the shared "PGN Suite" asset tab.
+ * This plugin's sections inside the shared "ICT Tools" asset tab.
  *
- * Suite contract v1 r1 (hub section 5, user decision 2026-09-24): every PGN
+ * Suite contract v1 r1 (hub section 5, user decision 2026-09-24): every ORG
  * plugin tab on an asset form collapses into one tab with horizontal
  * sub-tabs, so a Computer stops carrying five or six plugin tabs. nvd stays
  * out by the user's decision.

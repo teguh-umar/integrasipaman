@@ -332,12 +332,12 @@ check(str_contains($setup_code, "include_once(__DIR__ . '/inc/useraccess.class.p
 check(preg_match("/registerClass\(\s*'PluginIntegrasipamanUserAccess',\s*\['addtabon' => 'User'\]\)/", $setup_code) === 1,
       'the tab is registered on the User itemtype');
 
-// User is NOT an asset. The PGN Suite AssetTab contract covers Computer,
+// User is NOT an asset. The ICT Tools AssetTab contract covers Computer,
 // NetworkEquipment, Security and Storage; routing a User tab through it
 // would put this plugin's section on a tab that never renders on User.
 $sections_src = (string) file_get_contents(__DIR__ . '/../inc/assetsections.class.php');
 check(!preg_match("/ITEMTYPES\s*=\s*\[[^\]]*'User'/", $sections_src),
-      'User is NOT routed through the PGN Suite AssetTab - it is not an asset itemtype');
+      'User is NOT routed through the ICT Tools AssetTab - it is not an asset itemtype');
 
 echo $fails === 0 ? "\nALL PASS\n" : "\n$fails FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

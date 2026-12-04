@@ -16,7 +16,7 @@ class Config {
         return [
             'jumpserver_risk_keywords'          => "sudo\nrm -rf",
             'jumpserver_admin_users'            => "Legacy Admin(legacy.admin)",
-            'jumpserver_production_ip_prefixes' => "10.0.0.",
+            'jumpserver_production_ip_prefixes' => "10.99.10.",
         ];
     }
 }
@@ -33,7 +33,7 @@ class PluginIntegrasipamanCorrelation {
     public static $calledMethod = null;
     public static function assetClassMap(): array {
         self::$calledMethod = 'assetClassMap';
-        return ['known(10.0.0.9)' => 'development'];
+        return ['known(10.99.10.9)' => 'development'];
     }
     public static function userAdminMap(): array { return ['Known Admin(known.admin)' => true]; }
     public static function mapsGeneration(): int { return 3; }
@@ -67,7 +67,7 @@ $R = 'PluginIntegrasipamanRiskEval';
 $rules = $R::loadRules();
 check(array_key_exists('asset_class', $rules) && array_key_exists('dev_prefixes', $rules) && array_key_exists('user_admin', $rules),
     'loadRules exposes asset_class / dev_prefixes / user_admin');
-check(($rules['asset_class']['known(10.0.0.9)'] ?? 'x') === 'development', 'asset_class carries the map value');
+check(($rules['asset_class']['known(10.99.10.9)'] ?? 'x') === 'development', 'asset_class carries the map value');
 check(PluginIntegrasipamanCorrelation::$calledMethod === 'assetClassMap',
     'loadRules() asks the correlation class for assetClassMap() by name, not assetProdMap()');
 
@@ -75,20 +75,20 @@ $hash1 = $R::rulesHash($rules);
 check(is_string($hash1) && strlen($hash1) === 40, 'rulesHash still 40 chars');
 check($R::rulesHash($rules) === $hash1, 'rulesHash stable for same inputs');
 
-$row = ['id' => 1, 'risk_level' => 0, 'command' => 'sudo su', 'asset' => 'known(10.0.0.9)', 'jms_user' => 'Someone(nobody)'];
+$row = ['id' => 1, 'risk_level' => 0, 'command' => 'sudo su', 'asset' => 'known(10.99.10.9)', 'jms_user' => 'Someone(nobody)'];
 $e = $R::evaluateRow($row, $rules, $hash1);
 check($e['asset_class'] === 'development', 'map development beats the fallback prefix');
 check($e['priority'] === 'LOW', 'priority LOW for high-risk on development');
 
-$row2 = ['id' => 2, 'risk_level' => 0, 'command' => 'sudo su', 'asset' => 'unmapped(10.0.0.50)', 'jms_user' => 'Someone(nobody)'];
+$row2 = ['id' => 2, 'risk_level' => 0, 'command' => 'sudo su', 'asset' => 'unmapped(10.99.10.50)', 'jms_user' => 'Someone(nobody)'];
 $e2 = $R::evaluateRow($row2, $rules, $hash1);
 check($e2['asset_class'] === 'production', 'unmapped asset falls back to the prefix list');
 
-$row3 = ['id' => 3, 'risk_level' => 5, 'command' => 'x', 'asset' => 'unmapped(10.0.0.50)', 'jms_user' => 'Known Admin(known.admin)'];
+$row3 = ['id' => 3, 'risk_level' => 5, 'command' => 'x', 'asset' => 'unmapped(10.99.10.50)', 'jms_user' => 'Known Admin(known.admin)'];
 $e3 = $R::evaluateRow($row3, $rules, $hash1);
 check($e3['user_is_admin'] === 1 && $e3['priority'] === 'MEDIUM', 'correlation admin map -> MEDIUM on production');
 
-$row4 = ['id' => 4, 'risk_level' => 5, 'command' => 'x', 'asset' => 'unmapped(10.0.0.50)', 'jms_user' => 'Legacy Admin(legacy.admin)'];
+$row4 = ['id' => 4, 'risk_level' => 5, 'command' => 'x', 'asset' => 'unmapped(10.99.10.50)', 'jms_user' => 'Legacy Admin(legacy.admin)'];
 $e4 = $R::evaluateRow($row4, $rules, $hash1);
 check($e4['user_is_admin'] === 1, 'unmapped user falls back to the admin list');
 
@@ -101,6 +101,8 @@ check($R::priorityNote(true, 'production', true) === ['MEDIUM', 'Aktivitas Admin
       'production + admin is MEDIUM');
 check($R::priorityNote(true, 'development', false) === ['LOW', 'Aset Development'],
       'development is LOW and says so - not "Non-Production"');
+check($R::priorityNote(true, 'staging', false) === ['LOW', 'Aset Staging'],
+      'staging is LOW and says so (4.16.0: its own class, was folded into development)');
 check($R::priorityNote(true, '', false) === ['MEDIUM', 'Aset Belum Diklasifikasi'],
       'an UNCLASSIFIED asset is MEDIUM - the whole point: a gap must not look safe');
 check($R::priorityNote(false, 'production', false) === ['', ''],
@@ -144,6 +146,17 @@ $a = ['keywords' => [], 'admins' => [], 'prefixes' => ['192.0.2.'], 'dev_prefixe
 $b = ['keywords' => [], 'admins' => [], 'prefixes' => ['192.0.2.'], 'dev_prefixes' => ['203.0.113.']];
 check($R::rulesHash($a) !== $R::rulesHash($b),
       'rulesHash folds the development list, so editing it re-evaluates');
+
+// 4.16.0-rc3: the Risk Rules fallback ranges.
+$fresh = $R::loadRules();
+check(array_key_exists('fallback_ranges', $fresh) && $fresh['fallback_ranges'] === [], 'no range picked -> no fallback ranges (and no query)');
+$none = ['fallback_ranges' => ['production' => [], 'staging' => [], 'development' => []]] + $a;
+check($R::rulesHash($none) === $R::rulesHash($a),
+      'empty fallback ranges keep the 4.16.0-rc2 hash, so the upgrade re-evaluates nothing');
+$picked = ['fallback_ranges' => ['production' => [], 'staging' => [['id' => 5, 'begin' => 1, 'end' => 9]], 'development' => []]] + $a;
+$moved  = ['fallback_ranges' => ['production' => [], 'staging' => [['id' => 5, 'begin' => 1, 'end' => 20]], 'development' => []]] + $a;
+check($R::rulesHash($picked) !== $R::rulesHash($a) && $R::rulesHash($picked) !== $R::rulesHash($moved),
+      'picking a range, or editing its bounds in IP Addressing, changes the hash (re-evaluates)');
 
 echo $fails === 0 ? "\nALL PASS\n" : "\n$fails FAILED\n";
 exit($fails === 0 ? 0 : 1);

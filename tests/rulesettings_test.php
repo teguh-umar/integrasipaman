@@ -98,7 +98,10 @@ $C = 'PluginIntegrasipamanConnection';
 $seed = PluginIntegrasipamanConfig::CONFIG_DEFAULTS;
 
 // --- what is per connection --------------------------------------------------------
-check(count($S::keys()) === 18 && count(array_unique($S::keys())) === 18, 'eighteen settings (4.14.0: platform families), none listed twice');
+check(count($S::keys()) === 23 && count(array_unique($S::keys())) === 23, 'twenty-three settings (4.16.0-rc3: the Risk Rules fallback ranges), none listed twice');
+foreach (['jumpserver_production_addressings', 'jumpserver_staging_addressings', 'jumpserver_development_addressings'] as $key) {
+    check($S::sectionOf($key) === 'risk', "$key belongs to the Risk Rules group, so its own/inherit toggle covers it");
+}
 foreach ($S::keys() as $key) {
     check(array_key_exists($key, $seed), "$key has a shipped default, so a connection with nothing stored still has a value");
 }

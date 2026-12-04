@@ -297,7 +297,7 @@ class PluginIntegrasipamanUserAccess extends CommonGLPI
      * and says so, instead of paging.
      *
      * Ids are prefixed with the plugin key: these nav-tabs nest inside the
-     * shared PGN Suite tab on asset forms, and a collision there would
+     * shared ICT Tools tab on asset forms, and a collision there would
      * switch the wrong pane.
      *
      * @param list<array<string,mixed>> $sessions

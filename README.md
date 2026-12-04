@@ -5,7 +5,7 @@ A [GLPI](https://glpi-project.org/) 11 plugin that connects GLPI to one or more
 REST API, pulls audit data on a schedule, and adds risk evaluation, correlation to GLPI assets
 and users, access reporting and human-gated asset provisioning on top of it.
 
-Current version: **4.15.2**. Changes are listed in `CHANGELOG.md` (from 4.11.0). The user manual,
+Current version: **4.16.0**. Changes are listed in `CHANGELOG.md` (from 4.11.0). The user manual,
 in Indonesian and documenting 4.15.0, ships as `docs/manual.md` and opens inside GLPI from the
 plugin's **Manual** menu entry (4.15.0).
 
@@ -55,7 +55,7 @@ plugin's **Manual** menu entry (4.15.0).
   mapping lists, which have their own **Add** buttons.
 - **Entitlements** — a weekly pull of JumpServer asset permission rules and user-group
   membership, shown per Computer as "Who has access", including machines nobody has used yet.
-- **Reports and pages** (one menu entry in the shared PGN Suite sidebar sector):
+- **Reports and pages** (one menu entry in the shared ICT Tools sidebar sector):
   - *PBI Insights* — an optional view on a separate read-only reporting database
   - *Command Audit Report* — period-scoped, with KPI strip, summary tables, sortable high-risk
     detail and CSV / Excel / print export. From 4.12.0 the high-risk detail shows who joined the
@@ -148,7 +148,7 @@ front/                     controllers: config.form, pbi (Insights + Report), us
                            loginfailures, session, correlation, provisioning, mapping lists,
                            manual, one-shot backfills, exports
 docs/manual.md             the user manual (Indonesian), shown by front/manual.php
-lib/pgnsuite/              files shared byte-for-byte with the other PGN suite plugins; a
+lib/pgnsuite/              files shared byte-for-byte with the other plugins of the suite; a
                            divergent copy would silently win for the whole suite
 tests/                     offline suites, run each with a bare PHP CLI
 ```
@@ -156,6 +156,35 @@ tests/                     offline suites, run each with a bare PHP CLI
 Run the suites with `php tests/<name>_test.php`; each exits non-zero on a failure, so check the
 exit status rather than grepping the output — a fatal error prints no `FAIL`.
 
-## License
+## Data it stores
 
-GPL-3.0-or-later. The full text ships as `LICENSE` in the published repository.
+`glpi_plugin_jumpserver_accessgroups`, `glpi_plugin_jumpserver_accessusers`, `glpi_plugin_jumpserver_assetmap`, `glpi_plugin_jumpserver_assetperms`, `glpi_plugin_jumpserver_command_eval`, `glpi_plugin_jumpserver_commands`, `glpi_plugin_jumpserver_connections`, `glpi_plugin_jumpserver_groupmembers`, `glpi_plugin_jumpserver_hosts`, `glpi_plugin_jumpserver_jmsusers`, `glpi_plugin_jumpserver_logs`, `glpi_plugin_jumpserver_nodemap`, `glpi_plugin_jumpserver_permrules`, `glpi_plugin_jumpserver_platformmap`, `glpi_plugin_jumpserver_provisioning`, `glpi_plugin_jumpserver_ruleassets`, `glpi_plugin_jumpserver_sessions`, `glpi_plugin_jumpserver_usergroups`, `glpi_plugin_jumpserver_usermap`.
+
+Uninstall removes these tables, with the plugin's rights, automatic actions and settings.
+
+## Security
+
+- Every form uses GLPI's CSRF token, and every page checks the plugin's rights and the user's entities.
+- Secrets such as API keys are stored with GLPI's secured configuration, sent once and never shown again.
+- Calls to outside services run only from automatic actions or an explicit button, with a timeout.
+- **Documented exception to [CHARTER.md](CHARTER.md) §5 (owner decision, 2026-12-04, since 4.16.0-rc7).**
+  The Setup > Risk Rules lists are, by their purpose, shell commands (`rm -rf`, `dd if=`, `net user`,
+  imported JumpServer command groups). Posted as plain text, they were blocked by the production web
+  application firewall (Attack ID 20000008). The page therefore posts these seven text boxes hex-encoded
+  (`<name>__hex`), and `inc/wafhex.class.php` decodes them on the server.
+  - Limits: the encoding applies only to those seven fields. The decoder accepts only those names and drops any
+    other `__hex` parameter. The page needs the plugin's configuration update right and GLPI's CSRF token.
+  - The alternative was a narrow firewall exception for this path and these parameters. The owner chose this one.
+- Report a vulnerability privately as described in [SECURITY.md](SECURITY.md).
+
+## Development
+
+- Offline tests: `see tests/ in the plugin folder`
+- Release check: `none yet`
+- Rules for contributors: [CHARTER.md](CHARTER.md) and [AGENTS.md](AGENTS.md).
+- Changes: [CHANGELOG.md](CHANGELOG.md).
+
+## Licence
+
+GPL-3.0-or-later, author Teguh DHAMAR. See [LICENSE](LICENSE) and [NOTICE](NOTICE). To cite this plugin, see
+[CITATION.cff](CITATION.cff).

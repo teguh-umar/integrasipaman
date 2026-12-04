@@ -65,19 +65,19 @@ namespace {
     // with the values from the user's own JumpServer export (2026-10-22).
     $row = [
         'jms_id'         => 'f2b1c0de-0000-4000-8000-000000000001',
-        'jms_user'       => 'Sample User 25(sample.user25-e)',
-        'asset'          => 'VM-STAG-WEBSITE(10.0.6.127)',
-        'account'        => 'Manual Input(appuser)',
+        'jms_user'       => 'Admin User 11(sample.user20-e)',
+        'asset'          => 'VM-SERVER-34(10.99.6.127)',
+        'account'        => 'Manual Input(glpiadmin)',
         'protocol'       => 'ssh',
         'login_from'     => 'WT',
-        'remote_addr'    => '10.0.9.51',
+        'remote_addr'    => '172.14.185.51',
         'duration'       => 2697,                     // "0:44:57"
         'command_amount' => 12,
         'is_success'     => 1,
         'is_finished'    => 1,
         'date_start'     => '2026-09-30 20:43:21',
         'date_end'       => '2026-09-30 21:28:08',
-        'terminal_name'  => '[Terminal]-PAM-SERVER',
+        'terminal_name'  => '[KoKo]-VM-HQ-PAMAN',
     ];
 
     // --- duration: seconds in the column, H:MM:SS on the page ------------------------
@@ -90,8 +90,8 @@ namespace {
 
     // --- describe: what one row becomes on the page ----------------------------------
     $d = $S::describe($row);
-    check($d['asset'] === 'VM-STAG-WEBSITE(10.0.6.127)', 'the asset carries its IP, as JumpServer stores it');
-    check($d['account'] === 'Manual Input(appuser)', 'the account is the one used on the asset');
+    check($d['asset'] === 'VM-SERVER-34(10.99.6.127)', 'the asset carries its IP, as JumpServer stores it');
+    check($d['account'] === 'Manual Input(glpiadmin)', 'the account is the one used on the asset');
     check($d['protocol'] === 'ssh' && $d['login_from'] === 'WT', 'protocol and login source come straight across');
     check($d['duration_text'] === '0:44:57', 'the duration is formatted once, here, not in the template');
     check($d['started'] === '2026-09-30 20:43:21' && $d['ended'] === '2026-09-30 21:28:08', 'both ends of the session');
@@ -139,17 +139,17 @@ namespace {
     // --- the text search covers every column the page shows --------------------------
     $DB->rows = [$row];
     foreach ([
-        'VM-STAG'      => 'the asset',
-        'appuser'       => 'the account',
-        'Sample User 25'        => 'the user',
+        'VM-SERVER-34' => 'the asset',
+        'glpiadmin'       => 'the account',
+        'Admin User 11'        => 'the user',
         'ssh'          => 'the protocol',
-        '10.0.9'   => 'the remote address',
+        '172.14.185'   => 'the remote address',
         'WT'           => 'the login source',
     ] as $needle => $what) {
         check(count($S::find(['q' => $needle])) === 1, "the search matches on $what");
     }
-    check(count($S::find(['q' => 'VM-APP-07'])) === 0, 'and misses when nothing matches');
-    check(count($S::find(['q' => 'vm-stag'])) === 1, 'the search ignores case');
+    check(count($S::find(['q' => 'VM-SERVER-30'])) === 0, 'and misses when nothing matches');
+    check(count($S::find(['q' => 'vm-server-34'])) === 1, 'the search ignores case');
 
     // --- the default window ----------------------------------------------------------
     // 39,800 sessions against a 5,000 cap means an unfiltered page is always

@@ -18,7 +18,7 @@
 # 7815 / 0). Measured on the v4.6.0 zip, 2026-10-25.
 #
 # Keeping this file inside the plugin folder is what makes the zip match the
-# working tree.
+# working tree. Mirror any change here in the repo-root .gitattributes.
 lib/pgnsuite/ConfigTab.php -text
 lib/pgnsuite/AssetTab.php -text
 lib/pgnsuite/Menu.php -text

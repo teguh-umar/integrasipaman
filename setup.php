@@ -23,12 +23,55 @@
 // row in glpi_plugins. Confirmed by comparison against a working
 // reference plugin on the target instance, which has no such guard.
 
-define('PLUGIN_INTEGRASIPAMAN_VERSION', '4.15.4');
+define('PLUGIN_INTEGRASIPAMAN_VERSION', '4.16.0');
 
 // Minimum GLPI version, inclusive
 define('PLUGIN_INTEGRASIPAMAN_MIN_GLPI', '10.0.0');
 // Maximum GLPI version, inclusive
 define('PLUGIN_INTEGRASIPAMAN_MAX_GLPI', '11.99.99');
+
+/**
+ * Itemtypes whose getTable() returns a table that is not the one core derives
+ * from the class name. They kept the glpi_plugin_jumpserver_* tables of the
+ * plugin's first name. Table names are written out, not read from the
+ * classes, so that registering them loads no class file.
+ * tests/itemtype_tables_test.php checks each one against the class.
+ */
+const PLUGIN_INTEGRASIPAMAN_ITEMTYPE_TABLES = [
+    'PluginIntegrasipamanAccessGroup'  => 'glpi_plugin_jumpserver_accessgroups',
+    'PluginIntegrasipamanAccessUser'   => 'glpi_plugin_jumpserver_accessusers',
+    'PluginIntegrasipamanAssetMap'     => 'glpi_plugin_jumpserver_assetmap',
+    'PluginIntegrasipamanNodeMap'      => 'glpi_plugin_jumpserver_nodemap',
+    'PluginIntegrasipamanPlatformMap'  => 'glpi_plugin_jumpserver_platformmap',
+    'PluginIntegrasipamanProvisioning' => 'glpi_plugin_jumpserver_provisioning',
+    'PluginIntegrasipamanSession'      => 'glpi_plugin_jumpserver_sessions',
+    'PluginIntegrasipamanUserMap'      => 'glpi_plugin_jumpserver_usermap',
+];
+
+/**
+ * Tells core which itemtype owns each of the tables above.
+ *
+ * Up to GLPI 11.0.5, DbUtils::getTableForItemType() recorded table -> itemtype
+ * for any class, so getItemTypeForTable() found these classes. GLPI 11.0.13
+ * records it only when the table is the one derived from the class name.
+ * For these tables getItemTypeForTable() then returns null, and every list
+ * page here (Search::show) fails with "DbUtils::getClassForItemtype():
+ * Argument #1 ($itemtype) must be of type string, null given"
+ * (Glpi\Search\Provider\SQLProvider::giveItem). Adding the 'itemtype' key to
+ * the search options would not be enough: SQLProvider also calls
+ * getItemTypeForTable() directly when it builds text criteria.
+ *
+ * Writes the same two entries 11.0.5 wrote. Harmless on older versions.
+ */
+function plugin_integrasipaman_register_itemtype_tables(): void
+{
+    global $CFG_GLPI;
+
+    foreach (PLUGIN_INTEGRASIPAMAN_ITEMTYPE_TABLES as $itemtype => $table) {
+        $CFG_GLPI['glpiitemtypetables'][$table]    = $itemtype;
+        $CFG_GLPI['glpitablesitemtype'][$itemtype] = $table;
+    }
+}
 
 /**
  * Init hooks of the plugin.
@@ -92,7 +135,7 @@ function plugin_init_integrasipaman(): void
         // privileged information, so "can read this Computer" is the wrong
         // audience. See inc/provisioning.class.php.
         // No 'addtabon' => 'Computer' any more: this is a section of the
-        // shared PGN Suite tab (see the AssetTab block below). The class is
+        // shared ICT Tools tab (see the AssetTab block below). The class is
         // still registered so GLPI knows the itemtype; only the tab moved.
         include_once(__DIR__ . '/inc/provisioning.class.php');
         Plugin::registerClass('PluginIntegrasipamanProvisioning');
@@ -100,6 +143,9 @@ function plugin_init_integrasipaman(): void
         Plugin::registerClass('PluginIntegrasipamanNodeMap');
         include_once(__DIR__ . '/inc/platformmap.class.php');
         Plugin::registerClass('PluginIntegrasipamanPlatformMap');
+
+        // GLPI 11.0.13 needs this; see plugin_integrasipaman_register_itemtype_tables().
+        plugin_integrasipaman_register_itemtype_tables();
 
         // Rights matrix tab on Administration > Profiles. The class must be
         // loaded before registerClass(), which resolves it by name.
@@ -114,7 +160,7 @@ function plugin_init_integrasipaman(): void
         // The tab gates itself on RIGHT_REPORT rather than on Computer READ:
         // it shows privileged usernames and executed commands, so "can read
         // this Computer" is the wrong audience. See inc/accesshistory.class.php.
-        // As above, no 'addtabon' - it is a section of the PGN Suite tab.
+        // As above, no 'addtabon' - it is a section of the ICT Tools tab.
         //
         // PluginIntegrasipamanEntitlement (the "Who has access" sub-pane's
         // data source) is NOT registered here: like ProvisioningAction and
@@ -127,7 +173,7 @@ function plugin_init_integrasipaman(): void
 
         // The same history from the other side: "this person - which PAMAN
         // assets did they reach, with what commands, from where". A plain
-        // addtabon, NOT the PGN Suite AssetTab: that contract covers asset
+        // addtabon, NOT the ICT Tools AssetTab: that contract covers asset
         // itemtypes (Computer, NetworkEquipment, Security, Storage) and a
         // User is not an asset.
         //
@@ -136,7 +182,7 @@ function plugin_init_integrasipaman(): void
         include_once(__DIR__ . '/inc/useraccess.class.php');
         Plugin::registerClass('PluginIntegrasipamanUserAccess', ['addtabon' => 'User']);
 
-        // Shared "PGN Suite" tab on Setup > General (suite contract v1). The
+        // Shared "ICT Tools" tab on Setup > General (suite contract v1). The
         // class ships byte-identical in every participating plugin; whichever
         // active plugin loads first supplies it. class_exists(..., false) on
         // purpose - the autoloader would go looking for a plugins/pgnsuite/
@@ -148,7 +194,7 @@ function plugin_init_integrasipaman(): void
         $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\ConfigTab::HOOK]['integrasipaman'] =
             'PluginIntegrasipamanConfig::suiteSection';
 
-        // Shared "PGN Suite" tab on asset forms (suite contract v1 r1, user
+        // Shared "ICT Tools" tab on asset forms (suite contract v1 r1, user
         // decision 2026-09-24): the plugin tabs that used to sit side by side
         // on a Computer become horizontal sub-tabs of one tab. Same shipping
         // rules as ConfigTab above - byte-identical copy, first active plugin
@@ -229,7 +275,7 @@ function plugin_version_integrasipaman(): array
     return [
         'name'           => 'JumpServer Integration Dashboard',
         'version'        => PLUGIN_INTEGRASIPAMAN_VERSION,
-        'author'         => 'ICT',
+        'author'         => 'Teguh DHAMAR',
         'license'        => 'GPL-3.0-or-later',
         'homepage'       => '',
         // Flat minGlpiVersion/maxGlpiVersion is the key format GLPI's own

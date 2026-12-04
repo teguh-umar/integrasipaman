@@ -128,7 +128,7 @@ check(!isset($out['asset_class']),
 check(!isset($out['is_manual']) || (int) $out['is_manual'] === 0,
     'asset: an out-of-domain asset_class does NOT lock the row (dropped before the lock check)');
 
-foreach (['', 'production', 'development'] as $legal) {
+foreach (['', 'production', 'staging', 'development'] as $legal) {
     $a->fields = ['asset_class' => 'production' === $legal ? 'development' : 'production', 'is_manual' => 0, 'resolve_method' => 'ipnet', 'computers_id' => 5];
     $out = $a->prepareInputForUpdate(['asset_class' => $legal, 'is_manual' => 0, 'computers_id' => 5]);
     check(($out['asset_class'] ?? null) === $legal,
@@ -174,7 +174,7 @@ check(str_contains($src, "'field'    => 'live_checked_at'"),
       'asset: live_checked_at is a search option too');
 
 // The form must name BOTH addresses. The difference is the diagnosis:
-// 10.0.3.136 against 10.0.14.136 tells an operator immediately that
+// 10.99.3.136 against 10.99.14.136 tells an operator immediately that
 // the machine moved and the inventory did not follow.
 //
 // Scoped to the warning block, the way schema_conventions_test.php scopes

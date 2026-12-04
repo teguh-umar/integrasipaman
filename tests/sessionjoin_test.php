@@ -13,7 +13,7 @@
 // What is pinned here, each of which is a way to get this wrong again:
 //   - the joiner is `joiner.name`, NOT `created_by`: on these records
 //     created_by is the terminal component that wrote the row, a machine
-//     name like "[Terminal]-PAM-SERVER-jms_terminal-kB";
+//     name like "[KoKo]-VM-HQ-PAMAN-jms_koko-kB";
 //   - a refused join is still a join record, and must be imported, not
 //     dropped - a refusal is the interesting audit event;
 //   - the row's date_creation is the moment of the JOIN, converted out of
@@ -52,29 +52,29 @@ eval('class JoinMapperHost { public static function withEventTime(array $row, $r
 /** One live join record, field for field as the API returned it on 2026-10-19. */
 $entry = [
     'id'                => 'f3a1c2d4-0000-4aaa-bbbb-000000000001',
-    'joiner_display'    => 'Sysadmin Sixteen(sysadmin.sixteen)',
+    'joiner_display'    => 'Sample User 03(sample.user03)',
     'verify_code'       => '481920',
-    'remote_addr'       => '10.0.2.41',
+    'remote_addr'       => '10.99.2.41',
     'login_from'        => ['value' => 'WT', 'label' => 'Web Terminal'],
     'reason'            => '',
     'action_permission' => 'writable',
     'session'           => 'aaaaaaaa-1111-2222-3333-444444444444',
     'sharing'           => 'bbbbbbbb-1111-2222-3333-444444444444',
-    'joiner'            => ['id' => 'e78e5ddc-69f6-4464-b0f7-ff0dd5232c08', 'name' => 'Sysadmin Sixteen'],
+    'joiner'            => ['id' => 'e78e5ddc-69f6-4464-b0f7-ff0dd5232c08', 'name' => 'Sample User 03'],
     'is_success'        => true,
     'is_finished'       => true,
     'date_joined'       => '2026/10/16 23:35:45 +0800',
     'date_left'         => '2026/10/16 23:52:10 +0800',
     'date_created'      => '2026/10/16 23:35:45 +0800',
-    'created_by'        => '[Terminal]-PAM-SERVER-jms_terminal-kB',
+    'created_by'        => '[KoKo]-VM-HQ-PAMAN-jms_koko-kB',
 ];
 
 $row = JoinMapperHost::mapSessionJoinEntry($entry);
 
 check($row['event_type'] === 'session_join', 'the row is typed session_join');
-check($row['username'] === 'Sysadmin Sixteen', 'the person is the joiner, not the terminal in created_by');
-check($row['username'] !== '[Terminal]-PAM-SERVER-jms_terminal-kB', 'the machine name never lands in username');
-check($row['ip_address'] === '10.0.2.41', 'the address the joiner came from is kept');
+check($row['username'] === 'Sample User 03', 'the person is the joiner, not the terminal in created_by');
+check($row['username'] !== '[KoKo]-VM-HQ-PAMAN-jms_koko-kB', 'the machine name never lands in username');
+check($row['ip_address'] === '10.99.2.41', 'the address the joiner came from is kept');
 check($row['status'] === 'success', 'a successful join reads success');
 check($row['source_id'] === $entry['id'], 'the JumpServer id is the dedup key');
 
@@ -92,7 +92,7 @@ check(str_contains($refused['message'], 'Invalid verify code'), 'the reason surv
 // Falling back when JumpServer names the joiner only in the display field.
 $no_object = $entry;
 unset($no_object['joiner']);
-check(JoinMapperHost::mapSessionJoinEntry($no_object)['username'] === 'Sysadmin Sixteen(sysadmin.sixteen)',
+check(JoinMapperHost::mapSessionJoinEntry($no_object)['username'] === 'Sample User 03(sample.user03)',
     'joiner_display stands in when the joiner object is absent');
 
 // No usable time -> the key is left off entirely, so the column default
@@ -133,11 +133,11 @@ require __DIR__ . '/../inc/sessionsharing.class.php';
 $S = 'PluginIntegrasipamanSessionSharing';
 
 $log_row = ['message' => json_encode($entry), 'date_creation' => '2026-10-16 15:35:45',
-            'username' => 'Sysadmin Sixteen', 'ip_address' => '10.0.2.41', 'source_id' => $entry['id']];
+            'username' => 'Sample User 03', 'ip_address' => '10.99.2.41', 'source_id' => $entry['id']];
 
 $join = $S::describeJoin($log_row, ['asset' => 'db-prod-02', 'jms_user' => 'root']);
 
-check($join['joiner'] === 'Sysadmin Sixteen', 'the page names the joiner');
+check($join['joiner'] === 'Sample User 03', 'the page names the joiner');
 check($join['joined_at'] === '2026-10-16 15:35:45', 'the page shows the join time in the local zone');
 check($join['left_at'] === '2026-10-16 15:52:10', 'and when they left');
 check($join['joined_at_known'] === true, 'a real join time is marked as known');
@@ -153,8 +153,8 @@ check(!str_contains(strtolower(implode(' ', array_keys($join))), 'verify'), 'and
 
 // A row imported before v4.5.0 has only the import time. It must still show,
 // flagged, rather than vanishing from a date-filtered page.
-$legacy = ['message' => json_encode(['id' => 'x', 'joiner' => ['name' => 'Sample User 31teen']]),
-           'date_creation' => '2026-08-29 07:24:40', 'username' => 'Sample User 31teen'];
+$legacy = ['message' => json_encode(['id' => 'x', 'joiner' => ['name' => 'Siti']]),
+           'date_creation' => '2026-08-29 07:24:40', 'username' => 'Siti'];
 $old = $S::describeJoin($legacy);
 check($old['joined_at'] === '2026-08-29 07:24:40', 'a pre-4.5.0 row falls back to the import time');
 check($old['joined_at_known'] === false, 'and says plainly that the time is not the real one');
@@ -246,12 +246,12 @@ try {
 restore_error_handler();
 
 // The share-link side reads the same kinds of field and gets the same care.
-$share_objects = ['id' => ['id' => 's1'], 'created_by' => ['x'], 'creator' => ['name' => 'Sysadmin Eight'],
+$share_objects = ['id' => ['id' => 's1'], 'created_by' => ['x'], 'creator' => ['name' => 'Teguh'],
                   'session' => ['id' => 'sess'], 'users_display' => [['nested']], 'expired_time' => ['nope']];
 set_error_handler(static function ($no, $str) { throw new ErrorException($str); });
 try {
     $sd = $S::describe(['message' => json_encode($share_objects), 'date_creation' => '2026-08-29 07:24:40'], null, strtotime('2026-10-21 12:00:00'));
-    check($sd['shared_by'] === 'Sysadmin Eight', 'a share falls back to creator.name when created_by is not text');
+    check($sd['shared_by'] === 'Teguh', 'a share falls back to creator.name when created_by is not text');
     check($sd['session_id'] === 'sess', 'and reads the session id out of its object');
     check($sd['recipients'] === [], 'a non-scalar recipient is dropped, not stringified');
 } catch (ErrorException $e) {
@@ -263,7 +263,7 @@ restore_error_handler();
 // that actually threw, through sessionsFor().
 $DB->requests = [];
 $DB->logs     = [['date_creation' => '2026-10-16 15:35:45', 'event_type' => 'session_join',
-                  'username' => 'Sysadmin Sixteen', 'source_id' => 'jn-9', 'message' => json_encode($object_shape)]];
+                  'username' => 'Sample User 03', 'source_id' => 'jn-9', 'message' => json_encode($object_shape)]];
 $DB->sessions = [['jms_id' => 'aaaaaaaa-1111-2222-3333-444444444444', 'asset' => 'db-prod-02', 'jms_user' => 'root']];
 $found = $S::findJoins([]);
 check(count($found) === 1 && $found[0]['session_asset'] === 'db-prod-02',

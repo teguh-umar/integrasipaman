@@ -199,9 +199,9 @@ class PluginIntegrasipamanRiskEval extends CommonGLPI
      * @param array<int,string> $prod_prefixes
      * @param array<int,string> $dev_prefixes
      */
-    public static function classFromIp(string $ip, array $prod_prefixes, array $dev_prefixes): string
+    public static function classFromIp(string $ip, array $prod_prefixes, array $dev_prefixes, array $fallback_ranges = []): string
     {
-        return PluginIntegrasipamanCorrelation::classFor($ip, $prod_prefixes, $dev_prefixes);
+        return PluginIntegrasipamanCorrelation::classFor($ip, $prod_prefixes, $dev_prefixes, $fallback_ranges);
     }
 
     public static function isHighRisk(int $risk_level, string $keyword_hit): bool
@@ -220,7 +220,7 @@ class PluginIntegrasipamanRiskEval extends CommonGLPI
     public const DIRECT_NOTE_DEFAULT = 'Akses Langsung Non-Admin';
 
     /**
-     * @param string $class  production | development | '' (unclassified)
+     * @param string $class  production | staging | development | '' (unclassified)
      * @param bool   $shared typed by someone joined to the session at the time (v4.13.0); see sharedFor()
      * @return array{0: string, 1: string} [priority, catatan]
      */
@@ -238,6 +238,11 @@ class PluginIntegrasipamanRiskEval extends CommonGLPI
         }
         if ($class === 'development') {
             return ['LOW', 'Aset Development'];
+        }
+        // 4.16.0: staging scores like development (user, 2026-09-27: staging
+        // boxes are deleted after UAT and raise no alert).
+        if ($class === 'staging') {
+            return ['LOW', 'Aset Staging'];
         }
         // Anything that is not one of the two stated classes is unstated -
         // including a bool coerced to '1' by a call site missed during the
@@ -281,6 +286,8 @@ class PluginIntegrasipamanRiskEval extends CommonGLPI
             'admins'       => self::parseList((string) ($cfg['jumpserver_admin_users'] ?? '')),
             'prefixes'     => self::parseList((string) ($cfg['jumpserver_production_ip_prefixes'] ?? '')),
             'dev_prefixes' => self::parseList((string) ($cfg['jumpserver_development_ip_prefixes'] ?? '')),
+            // 4.16.0-rc3: the fallback by Tools > IP Addressing range.
+            'fallback_ranges' => self::safeFallbackRanges($cfg),
             'categories'   => self::parseCategories((string) ($cfg['jumpserver_command_categories'] ?? '')),
             'shared_note'  => trim((string) ($cfg['jumpserver_shared_session_note'] ?? self::SHARED_NOTE_DEFAULT)),
             'direct_note'  => trim((string) ($cfg['jumpserver_direct_access_note'] ?? self::DIRECT_NOTE_DEFAULT)),
@@ -293,6 +300,32 @@ class PluginIntegrasipamanRiskEval extends CommonGLPI
             'asset_class'  => self::safeCorrelationMap('assetClassMap'),
             'user_admin'   => self::safeCorrelationMap('userAdminMap'),
         ];
+    }
+
+    /**
+     * The Risk Rules fallback ranges, or [] when none are picked (no query
+     * then) or when loading them fails: the prefixes still apply.
+     *
+     * @param array<string,mixed> $cfg
+     * @return array<string, array<int, array{id:int,begin:int,end:int}>>
+     */
+    private static function safeFallbackRanges(array $cfg): array
+    {
+        $picked = false;
+        foreach (['jumpserver_production_addressings', 'jumpserver_staging_addressings', 'jumpserver_development_addressings'] as $key) {
+            if (trim((string) ($cfg[$key] ?? '')) !== '') {
+                $picked = true;
+            }
+        }
+        if (!$picked) {
+            return [];
+        }
+        try {
+            return PluginIntegrasipamanCorrelation::fallbackRanges($cfg);
+        } catch (\Throwable $e) {
+            trigger_error(sprintf('riskeval: fallback ranges failed (%s); using the prefixes only', $e->getMessage()), E_USER_WARNING);
+            return [];
+        }
     }
 
     /**
@@ -358,6 +391,13 @@ class PluginIntegrasipamanRiskEval extends CommonGLPI
           // hash every stored row carries no longer matches.
           . 'shared:' . ($rules['shared_note'] ?? self::SHARED_NOTE_DEFAULT) . "\0"
           . 'direct:' . ($rules['direct_note'] ?? self::DIRECT_NOTE_DEFAULT)
+          // 4.16.0-rc3: only when a range is picked, so an upgrade with none
+          // keeps every stored hash (no full re-evaluation). The bounds are
+          // hashed, not just the ids, so editing a range in IP Addressing
+          // re-evaluates too.
+          . (array_filter($rules['fallback_ranges'] ?? []) === []
+              ? ''
+              : "\0ranges:" . json_encode($rules['fallback_ranges']))
         );
     }
 
@@ -382,7 +422,7 @@ class PluginIntegrasipamanRiskEval extends CommonGLPI
         // unclassified instead of being re-derived from the very lists that
         // produced the '' in the first place.
         $class    = $rules['asset_class'][(string) ($cmd['asset'] ?? '')]
-                    ?? self::classFromIp($ip, $rules['prefixes'], $rules['dev_prefixes'] ?? []);
+                    ?? self::classFromIp($ip, $rules['prefixes'], $rules['dev_prefixes'] ?? [], $rules['fallback_ranges'] ?? []);
         $is_admin = $rules['user_admin'][(string) ($cmd['jms_user'] ?? '')]
                     ?? in_array((string) ($cmd['jms_user'] ?? ''), $rules['admins'], true);
 

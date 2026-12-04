@@ -172,7 +172,7 @@ check($scan_body !== '' && strpos($scan_body, 'signedRequest') === false,
 
 // --- the Computer view ------------------------------------------------
 // Until v3.1.0 this was its own Computer tab. It is now a section of the
-// shared PGN Suite tab (suite contract v1 r1), so the assertion moved with
+// shared ICT Tools tab (suite contract v1 r1), so the assertion moved with
 // it: the requirement was never "has addtabon", it was "is reachable from a
 // Computer, and exactly once". All three halves are checked, because
 // dropping the addtabon without wiring the section would leave the view
@@ -180,7 +180,7 @@ check($scan_body !== '' && strpos($scan_body, 'signedRequest') === false,
 check(strpos($setup, "Plugin::registerClass('PluginIntegrasipamanProvisioning', ['addtabon' => 'Computer'])") === false,
       'the provisioning class no longer registers its OWN Computer tab');
 check(strpos($setup, "'PluginIntegrasipamanAssetSections::sections'") !== false,
-      'the provisioning view is reachable from a Computer through the PGN Suite section provider');
+      'the provisioning view is reachable from a Computer through the ICT Tools section provider');
 check(strpos($sections, "'PluginIntegrasipamanProvisioning::displayTabContentForItem'") !== false,
       'the provider renders the provisioning view through this very class, not a copy');
 check(strpos($prov, 'public function getTabNameForItem(') !== false,

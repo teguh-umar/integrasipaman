@@ -40,8 +40,12 @@ check(count($keys) >= 25, 'the save array was parsed (' . count($keys) . ' keys)
 // Matched on the call that emits the field's NAME, not on the quoted key: the
 // key also appears as the field's id and label for=, so a loose search still
 // passes with the input itself renamed or deleted.
+// 4.16.0-rc6: jumpserver_url is posted as three parts (WAF, Attack ID
+// 20000008); its host field stands for it here. tests/urlparts_test.php
+// checks all three parts and the rebuild in the save controller.
+$rendered_as = ['jumpserver_url' => 'jumpserver_url_address'];
 foreach ($keys as $key) {
-    $q = preg_quote($key, '/');
+    $q = preg_quote($rendered_as[$key] ?? $key, '/');
     check(preg_match("/(Html::input|Dropdown::showFromArray)\(\s*'$q'/", $body) === 1
           || str_contains($body, 'name="' . $key . '"')
           || preg_match("/^\s*'$q'\s*=>\s*\[__\(/m", $body) === 1,   // the textarea loop
@@ -122,5 +126,37 @@ check(!str_contains($backfill_src, 'Add ?month=YYYY-MM'),
 check(strpos($backfill_src, '</form>') < strpos($backfill_src, "if (\$month === '')"),
       'the form renders on every branch, so the next month is one click away after a run');
 
+// --- 4.16.0-rc2: one production picker, not two -------------------------
+// With IP Addressing active the "Production IP ranges" picker is the source;
+// the core IPNetwork picker is hidden unless it still holds networks (it must
+// stay visible to be cleared - a hidden field posts nothing and saves '').
+check(preg_match('/\$show_ipnet\s*=\s*!Plugin::isPluginActive\(\'addressing\'\)\s*\|\|\s*trim\(\(string\) \(\$config_values\[\'correlation_production_ipnetworks\'\]/', $body) === 1,
+      'the IPNetwork picker shows only without IP Addressing or with a saved value');
+$guard = strpos($body, 'if ($show_ipnet) {');
+$pick  = strpos($body, "Dropdown::showFromArray('correlation_production_ipnetworks'");
+check($guard !== false && $pick !== false && $guard < $pick && $pick - $guard < 1500,
+      'the IPNetwork picker is rendered inside that guard');
+check(str_contains($body, "(\$show_ipnet ? 'col-md-6' : 'col-12')"),
+      'Admin groups takes the full row when the IPNetwork picker is hidden');
+
+// --- 4.16.0-rc3: Risk Rules fallback ranges -----------------------------
+// Three pickers of their own on the Risk Rules card, shown with IP Addressing
+// active; the prefix boxes hide only while empty (they must stay clearable).
+$risk_at  = strpos($body, "self::openSection('risk'");
+$corr_at  = strpos($body, "self::openSection(\n            'correlation'");
+$corr_at  = $corr_at === false ? strpos($body, "'correlation',", (int) $risk_at) : $corr_at;
+$risk_src = ($risk_at !== false && $corr_at !== false) ? substr($body, $risk_at, $corr_at - $risk_at) : '';
+foreach (['jumpserver_production_addressings', 'jumpserver_staging_addressings', 'jumpserver_development_addressings'] as $k) {
+    check(preg_match("/^\s*'$k'\s*=>\s*\[__\(/m", $risk_src) === 1, "the $k picker is on the Risk Rules card");
+}
+check(str_contains($risk_src, "&& \$addressing_active) {") && str_contains($risk_src, 'Dropdown::showFromArray($rkey, $addressing_ranges'),
+      'the Risk Rules pickers render only with IP Addressing active');
+check(str_contains($risk_src, "if (\$is_prefix_box && \$addressing_active && trim((string) (\$config_values[\$key] ?? '')) === '') {"),
+      'a prefix box hides only with IP Addressing active and while empty');
+check(str_contains($form_src, "if (!Plugin::isPluginActive('addressing')) {")
+      && str_contains($form_src, "unset(\n            \$rule_values['jumpserver_production_addressings']"),
+      'without IP Addressing the save keeps the stored ranges (the pickers were not on the page)');
+check(str_contains($form_src, '$current_rules = PluginIntegrasipamanRuleSettings::forConnection($connection);'),
+      'a connection keeping its own rules keeps its ranges too (mapToStore drops absent keys)');
 echo $fails === 0 ? "\nALL PASS\n" : "\n$fails FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

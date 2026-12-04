@@ -74,7 +74,7 @@ class PluginIntegrasipamanAssetMap extends CommonDBTM
         // correct it - an asset scoring as unclassified while absent from
         // the unclassified queue, permanently and silently.
         if (isset($input['asset_class'])
-            && !in_array((string) $input['asset_class'], ['', 'production', 'development'], true)) {
+            && !in_array((string) $input['asset_class'], ['', 'production', 'staging', 'development'], true)) {
             unset($input['asset_class']);
         }
 
@@ -167,7 +167,7 @@ class PluginIntegrasipamanAssetMap extends CommonDBTM
             'field'         => 'asset_class',
             'name'          => __('Classification', 'integrasipaman'),
             'datatype'      => 'string',
-            // Free-text massive edit into a three-value domain has no
+            // Free-text massive edit into a four-value domain has no
             // legitimate use: an operator typing e.g. "Prod" across 40 rows
             // would store an out-of-domain value and lock every row (see
             // prepareInputForUpdate()), permanently hiding them from the
@@ -294,6 +294,7 @@ class PluginIntegrasipamanAssetMap extends CommonDBTM
         Dropdown::showFromArray('asset_class', [
             ''            => __('Not classified', 'integrasipaman'),
             'production'  => __('Production', 'integrasipaman'),
+            'staging'     => __('Staging', 'integrasipaman'),
             'development' => __('Development', 'integrasipaman'),
         ], ['value' => (string) ($this->fields['asset_class'] ?? ''), 'width' => '100%']);
         echo '<small class="form-hint d-block">' . htmlescape(

@@ -10,7 +10,7 @@
  * Before v2.0.0 every page of this plugin was gated on core `config`
  * UPDATE, which means giving a SecOps/PAM operator access to the JumpServer
  * reports also handed them the whole of GLPI's Setup > General. The suite
- * decision of 2026-09-14 is that each PGN plugin carries its own right, so
+ * decision of 2026-09-14 is that each suite plugin carries its own right, so
  * v2.0.0 introduced plugin_integrasipaman_config covering both halves.
  *
  * v2.4.0 splits that single right in two, because "can read the PAM audit
@@ -176,7 +176,7 @@ class PluginIntegrasipamanProfile extends Profile
     /**
      * Install/upgrade seeding.
      *
-     * plugin:install --force (the only reliable upgrade path on GLPI-SERVER)
+     * plugin:install --force (the only reliable upgrade path on VM-SERVER-22)
      * re-runs the install hook on every upgrade, so this must not clobber
      * what an admin set in the rights matrix. Two rules, from the suite
      * contract:

@@ -161,8 +161,8 @@ check(preg_match("/Menu::HOOK\]\['integrasipaman'\]\s*=\s*'PluginIntegrasipamanM
       'the entry provider is hooked as a "Class::method" string');
 check(!str_contains($setup, "'integrasipaman' => [PluginIntegrasipamanMenu::class]"),
       'the old own sector is no longer registered');
-check(preg_match("/'author'\s*=>\s*'ICT',/", $setup) === 1 && !str_contains($setup, "'PGN ICT'"),
-      "author is 'ICT' (suite decision 2026-10-03)");
+check(preg_match("/'author'\s*=>\s*'Teguh DHAMAR',/", $setup) === 1 && !str_contains($setup, "'ICT'"),
+      "author is 'Teguh DHAMAR' (suite decision 2026-11-22)");
 check(str_contains($setup, "'page' => 'front/pgnsuite.settings.php?section=integrasipaman',"),
       'the Setup > Plugins wrench opens the integrasipaman section of the suite settings (4.11.1)');
 

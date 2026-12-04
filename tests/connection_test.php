@@ -163,7 +163,7 @@ $DB->tables = [
     $T => [],
     'glpi_entities' => $entities,
     'glpi_configs'  => [
-        $cfg($OLD, 'jumpserver_url', ' https://paman.example.com '),
+        $cfg($OLD, 'jumpserver_url', ' https://paman.example.org '),
         $cfg($OLD, 'jumpserver_access_key_id', 'KID'),
         $cfg($OLD, 'jumpserver_org_id', 'ORG'),
         $cfg($OLD, 'jumpserver_command_storage_id', 'STORE'),
@@ -182,7 +182,7 @@ $C::reset();
 check($C::migrate() === [], 'migrate() reports no problem');
 check(count($DB->tables[$T]) === 1, 'exactly one connection row is created');
 $row = $DB->tables[$T][0];
-check($row['url'] === 'https://paman.example.com' && $row['access_key_id'] === 'KID' && $row['org_id'] === 'ORG'
+check($row['url'] === 'https://paman.example.org' && $row['access_key_id'] === 'KID' && $row['org_id'] === 'ORG'
       && $row['command_storage_id'] === 'STORE', 'URL (trimmed), Access Key ID, Organization ID and Command Storage ID are carried over');
 check($row['pbi_db_host'] === 'pbi.host' && $row['pbi_db_user'] === 'reader' && $row['pbi_db_name'] === 'jumpserver_pbi_views',
       'the PBI database settings are carried over');
@@ -198,7 +198,7 @@ check(count(preg_grep('/WHERE (t\.)?`' . $FK . '` IN \(0, \d+\)$/', $DB->queries
       'the migration adopts the rows written before the columns existed (connection 0)');
 
 $conn = $C::current();
-check($conn !== null && $conn->credentials() === ['https://paman.example.com', 'KID', 'secret', 'ORG'], 'credentials() decrypts the secret');
+check($conn !== null && $conn->credentials() === ['https://paman.example.org', 'KID', 'secret', 'ORG'], 'credentials() decrypts the secret');
 check($conn->pbiDbPassword() === 'pass', 'pbiDbPassword() decrypts');
 check($conn->get('access_key_secret') === '' && $conn->get('pbi_db_password') === '', 'get() never hands out a secret, not even its ciphertext');
 check($conn->hasSecret('access_key_secret') && !$conn->hasSecret('url'), 'hasSecret() says a value is stored');
@@ -209,7 +209,7 @@ check($C::migrate() === [] && $DB->tables == $before, 'migrate() is safe to re-r
 // --- migrate(): straight from <= 3.10.0 (plain secrets) ----------------------
 $DB->tables[$T] = [];
 $DB->tables['glpi_configs'] = [
-    $cfg($OLD, 'jumpserver_url', 'https://paman.example.com'),
+    $cfg($OLD, 'jumpserver_url', 'https://paman.example.org'),
     $cfg($OLD, 'jumpserver_access_key_id', 'KID'),
     $cfg($OLD, 'jumpserver_access_key_secret', 'plain-secret'),
     $cfg($OLD, 'jumpserver_pbi_db_password', ''),
@@ -224,7 +224,7 @@ check($DB->tables['glpi_configs'] === [], 'and the plain rows are removed');
 GLPIKey::$readable = false;
 $DB->tables[$T] = [];
 $DB->tables['glpi_configs'] = [
-    $cfg($OLD, 'jumpserver_url', 'https://paman.example.com'),
+    $cfg($OLD, 'jumpserver_url', 'https://paman.example.org'),
     $cfg($OLD, 'jumpserver_access_key_secret', 'plain-secret'),
 ];
 $C::reset();
@@ -427,8 +427,8 @@ check($C::current() === null && $C::ownRows() === [], 'afterwards nothing is cur
 
 // label and cursor
 check($C::byId($ict)->label() === 'ICT', 'a connection is called by its name');
-$C::setCurrent(['id' => 9, 'url' => 'https://paman.example.com/']);
-check($C::current()->label() === 'paman.example.com', 'or by the host of its URL when it has no name');
+$C::setCurrent(['id' => 9, 'url' => 'https://paman.example.org/']);
+check($C::current()->label() === 'paman.example.org', 'or by the host of its URL when it has no name');
 $C::setCurrent(['id' => 9]);
 check($C::current()->label() === '#9', 'or by its id');
 $C::reset();
@@ -783,8 +783,9 @@ check(str_contains((string) file_get_contents("$root/inc/serverlabel.class.php")
 // the chip follows the form (4.0.0 fix): only the edited connection's label, updated from the URL and Name fields
 check(str_contains($config, 'data-live-chip="1"') && str_contains($config, 'DOMContentLoaded'),
       'the edited connection chip is marked and its script waits for the page');
-check(str_contains($config, "getElementById(\"jumpserver_url\")") || str_contains($config, 'getElementById("jumpserver_url")'),
-      'the script reads the URL field as typed');
+// 4.16.0-rc6: the host part of the three-part address (WAF fix).
+check(str_contains($config, 'getElementById("jumpserver_url_address")'),
+      'the script reads the URL host field as typed');
 check(str_contains($config, 'chip.textContent = typedName !== "" ? typedName : (typedHost !== "" ? typedHost : original);'),
       'and the chip shows the typed Name, else the typed URL host, else the saved label');
 

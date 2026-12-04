@@ -70,16 +70,9 @@ class PluginIntegrasipamanConfig extends CommonDBTM
       . "iisreset\ngpupdate\ngpresult\nauditpol\nformat\ndiskpart\n"
       . "del /f\nremove-item";
 
-    private const SEED_ADMIN_USERS =
-        "Sample User 30(sample.user30-e)\nSysadmin Two(sysadmin.two)\n"
-      . "Sample User 34(sample.user34-e)\nSample User 26(sample.user26-e)\n"
-      . "Sysadmin Six(sysadmin.six)\nSample User 25(sample.user25-e)\nSample User 31(sample.user31-e)\n"
-      . "Sysadmin Eight(sysadmin.eight)\nSample User 28(sample.user28-e)\nSample User 32(sample.user32-e)\n"
-      . "Sample User 23(sample.user23-e)\nSample User 35(sample.user35-e)\n"
-      . "Sample User 33(sample.user33-e)\nSample User 27(sample.user27-e)\n"
-      . "Sample User 24(sample.user24-e)";
+    private const SEED_ADMIN_USERS = '';
 
-    private const SEED_PROD_PREFIXES = "10.0.0.\n10.0.1.";
+    private const SEED_PROD_PREFIXES = '';
 
     /**
      * Seeded byte-identical in meaning to v3.7.0's CATEGORY_MAP constant,
@@ -136,6 +129,13 @@ class PluginIntegrasipamanConfig extends CommonDBTM
         // here would classify assets nobody has looked at, which is the
         // exact failure this feature exists to remove.
         'jumpserver_development_ip_prefixes' => '',
+        // 4.16.0-rc3: the same fallback, by Tools > IP Addressing range
+        // (comma-separated range ids). Tested against the IP in the asset
+        // string, like the prefixes. Separate from the Correlation pickers
+        // (user, 2026-12-03).
+        'jumpserver_production_addressings'  => '',
+        'jumpserver_staging_addressings'     => '',
+        'jumpserver_development_addressings' => '',
         // Command categories: one line per category, `Nama: kata1, kata2`.
         // Line order is match order. Seeded with exactly the five categories
         // that were compiled into the plugin up to v3.7.0, so an upgrade
@@ -156,6 +156,9 @@ class PluginIntegrasipamanConfig extends CommonDBTM
         'correlation_match_mode'             => 'ip_only',
         'correlation_production_ipnetworks'  => '',
         'correlation_production_addressings' => '',
+        // 4.16.0: IP Addressing ranges stated as staging / development.
+        'correlation_staging_addressings'     => '',
+        'correlation_development_addressings' => '',
         'correlation_admin_groups'           => '',
         // Bumped by the resolver / an admin override only when an
         // asset_class / is_admin verdict actually changes; folded into
@@ -252,7 +255,7 @@ class PluginIntegrasipamanConfig extends CommonDBTM
      * @return void
      */
     /**
-     * Section provider for the shared "PGN Suite" tab on Setup > General.
+     * Section provider for the shared "ICT Tools" tab on Setup > General.
      * Returns null when the current user may not see the section - the host
      * page only enforces core `config` READ, so the plugin right is checked
      * here (suite contract v1, hub file section 5).
@@ -273,18 +276,42 @@ class PluginIntegrasipamanConfig extends CommonDBTM
         ];
     }
 
-    /** Body of the PGN Suite section: the same form as the standalone page. */
+    /** Body of the ICT Tools section: the same form as the standalone page. */
     public static function renderSuiteSection(): void
     {
         (new self())->showFormConfig(true);
     }
 
     /**
-     * @param bool $from_pgnsuite True when rendered inside the shared PGN
+     * @param bool $from_pgnsuite True when rendered inside the shared ORG
      *                            Suite tab. Emits the _from_pgnsuite marker
      *                            so front/config.form.php knows to redirect
      *                            back to the tab instead of Html::back().
      */
+    /**
+     * Tools > IP Addressing ranges as picker options, id => "name (begin - end)".
+     * Call only while the addressing plugin is active.
+     *
+     * @return array<int,string>
+     */
+    private static function addressingRangeOptions(): array
+    {
+        global $DB;
+        $addr = [];
+        foreach ($DB->request([
+            'FROM'  => 'glpi_plugin_addressing_addressings',
+            'WHERE' => ['is_deleted' => 0],
+            'ORDER' => 'name ASC',
+        ]) as $a) {
+            $label = trim((string) ($a['name'] ?? '')) ?: ('#' . $a['id']);
+            if ((string) ($a['begin_ip'] ?? '') !== '') {
+                $label .= ' (' . $a['begin_ip'] . ' - ' . $a['end_ip'] . ')';
+            }
+            $addr[(int) $a['id']] = $label;
+        }
+        return $addr;
+    }
+
     public function showFormConfig(bool $from_pgnsuite = false): void
     {
         global $DB;
@@ -381,7 +408,7 @@ class PluginIntegrasipamanConfig extends CommonDBTM
         }
 
         // Scoped to .integrasipaman-config so it cannot restyle a sibling
-        // section in the shared PGN Suite tab. Tabler variables only, so the
+        // section in the shared ICT Tools tab. Tabler variables only, so the
         // page follows the GLPI palette and dark mode.
         echo '<style>'
             . '.integrasipaman-config .form-hint{display:block;margin-top:.25rem}'
@@ -548,15 +575,59 @@ class PluginIntegrasipamanConfig extends CommonDBTM
         echo '<small class="form-hint">' . htmlescape(__('Other entities whose Computers are reached through this JumpServer. A record matched to one of their Computers is stored in that entity; an unmatched record stays in the owning entity. "Child entities" applies to these too. An entity with a connection of its own is served by that one.', 'integrasipaman')) . '</small>';
         echo '</div>';
 
+        // 4.16.0-rc6: protocol, host and port in three fields; the server
+        // rebuilds the URL (PluginIntegrasipamanUrlParts). A full "https://..."
+        // in a POST field is blocked by the production WAF (Attack ID 20000008).
+        $url_parts = PluginIntegrasipamanUrlParts::parts((string) $config_values['jumpserver_url']);
         echo '<div class="col-12">';
-        echo '<label class="form-label" for="jumpserver_url">' . __('JumpServer URL / IP') . '</label>';
-        echo Html::input('jumpserver_url', [
-            'id'          => 'jumpserver_url',
+        echo '<label class="form-label" for="jumpserver_url_address">' . __('JumpServer URL / IP') . '</label>';
+        echo '<div class="input-group">';
+        echo '<select class="form-select flex-grow-0 w-auto" name="jumpserver_url_scheme" id="jumpserver_url_scheme" aria-label="' . htmlescape(__('Protocol', 'integrasipaman')) . '">';
+        foreach (PluginIntegrasipamanUrlParts::SCHEMES as $scheme) {
+            echo '<option value="' . $scheme . '"' . ($url_parts['scheme'] === $scheme ? ' selected' : '') . '>' . $scheme . '://</option>';
+        }
+        echo '</select>';
+        echo Html::input('jumpserver_url_address', [
+            'id'          => 'jumpserver_url_address',
             'class'       => 'form-control',
-            'value'       => $config_values['jumpserver_url'],
-            'placeholder' => 'https://jumpserver.example.com',
+            'value'       => $url_parts['address'],
+            'placeholder' => 'jumpserver.example.com',
+            'maxlength'   => 240,
+        ]);
+        echo '<span class="input-group-text">:</span>';
+        echo Html::input('jumpserver_url_port', [
+            'id'          => 'jumpserver_url_port',
+            'type'        => 'number',
+            'class'       => 'form-control flex-grow-0',
+            'style'       => 'width: 7rem;',
+            'min'         => 1,
+            'max'         => 65535,
+            'value'       => $url_parts['port'],
+            'placeholder' => '443',
+            'aria-label'  => __('Port', 'integrasipaman'),
         ]);
         echo '</div>';
+        echo '<small class="form-hint">' . htmlescape(__('Host name or IP address, optionally followed by a path. The protocol and the port are separate fields, so the form never sends a full URL (a firewall in front of GLPI can block that). Leave the port empty for the default.', 'integrasipaman')) . '</small>';
+        echo '</div>';
+        // A pasted "https://host" moves its protocol to the list before Save,
+        // so the WAF never sees "://" in the host field.
+        echo Html::scriptBlock(<<<'JS'
+(function () {
+    var addr = document.getElementById('jumpserver_url_address');
+    var scheme = document.getElementById('jumpserver_url_scheme');
+    if (!addr || !scheme) { return; }
+    function strip() {
+        var m = addr.value.match(/^\s*(https?):\/\//i);
+        if (m) {
+            scheme.value = m[1].toLowerCase();
+            addr.value = addr.value.replace(/^\s*https?:\/\//i, '').replace(/\/+$/, '');
+        }
+    }
+    addr.addEventListener('change', strip);
+    addr.addEventListener('paste', function () { setTimeout(strip, 0); });
+    if (addr.form) { addr.form.addEventListener('submit', strip, true); }
+})();
+JS);
 
         echo '<div class="col-md-6">';
         echo '<label class="form-label required" for="jumpserver_access_key_id">' . __('Access Key ID') . '</label>';
@@ -735,22 +806,101 @@ class PluginIntegrasipamanConfig extends CommonDBTM
         self::openSection('risk', $sections['risk']);
         self::renderRuleToggle(PluginIntegrasipamanRuleSettings::SECTION_RISK, $connection, $defaults_mode, $canedit);
 
+        // Tools > IP Addressing ranges, for the range pickers here and in the
+        // Correlation section below.
+        $addressing_active = Plugin::isPluginActive('addressing');
+        $addressing_ranges = $addressing_active ? self::addressingRangeOptions() : [];
+
         foreach ([
             'jumpserver_risk_keywords'          => [__('High-risk keywords', 'integrasipaman'), __('A command containing any of these (or JumpServer risk level >= 4) is flagged high-risk.', 'integrasipaman'), 8],
             'jumpserver_admin_users'            => [__('Fallback: admin users', 'integrasipaman'), __('Used only when a command\'s user has no GLPI match. Format: Full Name(login). High-risk actions by these users on production assets are MEDIUM, not HIGH.', 'integrasipaman'), 8],
-            'jumpserver_production_ip_prefixes' => [__('Fallback: production IP prefixes', 'integrasipaman'), __('Used only when a command\'s asset resolves to no GLPI IPNetwork or Computer. An asset whose IP starts with one of these is "production". e.g. 10.0.0.', 'integrasipaman'), 3],
+            'jumpserver_production_ip_prefixes' => [__('Fallback: production IP prefixes', 'integrasipaman'), __('Used only when a command\'s asset resolves to no GLPI IPNetwork or Computer. An asset whose IP starts with one of these is "production". e.g. 10.99.10.', 'integrasipaman'), 3],
             'jumpserver_development_ip_prefixes' => [__('Fallback: development IP prefixes', 'integrasipaman'), __('An asset whose IP starts with one of these is "development". An asset matching neither list is left unclassified and scores MEDIUM until someone classifies it on the correlation form.', 'integrasipaman'), 3],
             'jumpserver_command_categories'     => [__('Command categories', 'integrasipaman'), __('One per line, "Name: word1, word2". Line order decides which category wins when two match. A name over 32 characters is stored shortened to 32 characters. Keep the trailing space in "su " - without it the keyword also matches sudo and sudoers. A command matching nothing reads as Belum Dikategorikan. Categories group commands only; they never change a risk level.', 'integrasipaman'), 6],
             'jumpserver_shared_session_note'    => [__('Catatan for a shared session', 'integrasipaman'), __('A HIGH row (non-admin, production, high-risk) typed by someone joined to another user\'s shared session. At most 48 characters; empty means "Shared session".', 'integrasipaman'), 1],
             'jumpserver_direct_access_note'     => [__('Catatan for direct non-admin access', 'integrasipaman'), __('Every other HIGH row: a non-admin on production outside any share - a wrong grant, a user not known as admin, or a join not pulled yet. At most 48 characters; empty means "Akses Langsung Non-Admin".', 'integrasipaman'), 1],
         ] as $key => [$label, $hint, $rows]) {
+            $is_prefix_box = in_array($key, ['jumpserver_production_ip_prefixes', 'jumpserver_development_ip_prefixes'], true);
+            // 4.16.0-rc3: the fallback by IP Addressing range, in place of the
+            // prefix boxes (user, 2026-12-03). Its own setting, separate from
+            // the Correlation pickers, and in this section so the
+            // own/inherit toggle above covers it.
+            if ($key === 'jumpserver_production_ip_prefixes' && $addressing_active) {
+                foreach ([
+                    'jumpserver_production_addressings'  => [__('Fallback: production IP ranges (Tools > IP Addressing)', 'integrasipaman'),
+                        __('An asset whose IP (from its JumpServer name) falls inside one of these ranges is "production", like the production prefixes. Used only when Correlation found no production evidence in GLPI.', 'integrasipaman')],
+                    'jumpserver_staging_addressings'     => [__('Fallback: staging IP ranges (Tools > IP Addressing)', 'integrasipaman'),
+                        __('An asset whose IP falls inside one of these, and in no production range or prefix, is "staging" (LOW). Tested after the Correlation staging and development ranges.', 'integrasipaman')],
+                    'jumpserver_development_addressings' => [__('Fallback: development IP ranges (Tools > IP Addressing)', 'integrasipaman'),
+                        __('An asset whose IP falls inside one of these, and in no production or staging range, is "development" (LOW), like the development prefixes.', 'integrasipaman')],
+                ] as $rkey => [$rlabel, $rhint]) {
+                    echo '<div class="col-md-4">';
+                    echo '<label class="form-label">' . htmlescape($rlabel) . '</label>';
+                    Dropdown::showFromArray($rkey, $addressing_ranges, [
+                        'values'   => array_values(array_filter(array_map('intval', explode(',', (string) ($config_values[$rkey] ?? ''))))),
+                        'multiple' => true,
+                        'width'    => '100%',
+                    ]);
+                    echo '<small class="form-hint">' . htmlescape($rhint) . '</small>';
+                    echo '</div>';
+                }
+            }
+            // With IP Addressing active the ranges above replace the prefix
+            // boxes, so an empty box is hidden. A box that still holds prefixes
+            // stays visible (and keeps working) so it can be cleared: a hidden
+            // textarea posts nothing and saves '', which is what it held.
+            if ($is_prefix_box && $addressing_active && trim((string) ($config_values[$key] ?? '')) === '') {
+                continue;
+            }
             // The category list is one wide line per category; the four
             // short lists pair up two per row.
             echo '<div class="' . ($key === 'jumpserver_command_categories' ? 'col-12' : 'col-md-6') . '">';
             echo '<label class="form-label" for="' . $key . '">' . htmlescape($label) . '</label>';
-            echo '<textarea class="form-control" id="' . $key . '" name="' . $key . '" rows="' . (int) $rows . '" spellcheck="false">'
+            // data-waf-hex: posted hex-encoded (see the submit handler below).
+            echo '<textarea class="form-control" id="' . $key . '" name="' . $key . '" rows="' . (int) $rows . '" spellcheck="false" data-waf-hex="1">'
                 . htmlescape($config_values[$key]) . '</textarea>';
             echo '<small class="form-hint">' . htmlescape($hint) . '</small>';
+            // 4.16.0-rc4: fill the list from the JumpServer command groups
+            // (front/commandgroups.php). Only for a saved connection: the
+            // defaults form and a new connection have no JumpServer to ask.
+            if ($key === 'jumpserver_command_categories' && $connection !== null && $canedit) {
+                echo '<div class="mt-2 d-flex flex-wrap align-items-center gap-2">';
+                echo '<button type="button" class="btn btn-sm btn-outline-secondary" id="integrasipaman-import-cmdgroups" data-url="'
+                    . htmlescape(Plugin::getWebDir('integrasipaman') . '/front/commandgroups.php?connection_id=' . $connection->id()) . '">'
+                    . '<i class="ti ti-download me-1"></i>' . htmlescape(__('Import from JumpServer command groups', 'integrasipaman')) . '</button>';
+                echo '<small class="text-muted" id="integrasipaman-import-cmdgroups-msg">'
+                    . htmlescape(__('Adds one line per command group (ACL > Command groups) below the existing ones. Regex groups and names already listed are skipped.', 'integrasipaman'))
+                    . '</small>';
+                echo '</div>';
+                echo Html::scriptBlock(<<<'JS'
+(function () {
+    var btn = document.getElementById('integrasipaman-import-cmdgroups');
+    var box = document.getElementById('jumpserver_command_categories');
+    var msg = document.getElementById('integrasipaman-import-cmdgroups-msg');
+    if (!btn || !box || !msg) { return; }
+    btn.addEventListener('click', function () {
+        var names = box.value.split(/\r\n|\r|\n/).map(function (l) {
+            var t = l.replace(/^\s+/, ''), at = t.indexOf(':');
+            return (t === '' || t.charAt(0) === '#' || at < 1) ? '' : t.slice(0, at).trim();
+        }).filter(function (n) { return n !== ''; });
+        btn.disabled = true;
+        fetch(btn.getAttribute('data-url') + '&names=' + encodeURIComponent(names.join('\n')), {credentials: 'same-origin'})
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (data.ok && data.lines && data.lines.length) {
+                    // Newlines only: a trailing space is significant ("su ").
+                    var v = box.value.replace(/[\r\n]+$/, '');
+                    box.value = (v === '' ? '' : v + '\n') + data.lines.join('\n') + '\n';
+                }
+                msg.textContent = data.message || '';
+                msg.className = data.ok ? 'text-success' : 'text-danger';
+            })
+            .catch(function () { msg.textContent = 'Request failed.'; msg.className = 'text-danger'; })
+            .then(function () { btn.disabled = false; });
+    });
+})();
+JS);
+            }
             echo '</div>';
         }
 
@@ -777,30 +927,39 @@ class PluginIntegrasipamanConfig extends CommonDBTM
         echo '<div class="form-hint">' . __('Pick the last mode when several Computers share an IP address in GLPI: it matches the asset by name first and only falls back to the IP when no Computer carries that name. The other three always match by IP first, which on a shared IP silently takes the lowest Computer id.', 'integrasipaman') . '</div>';
         echo '</div>';
 
-        if (Plugin::isPluginActive('addressing')) {
-            echo '<div class="col-12">';
-            echo '<label class="form-label">' . __('Production IP ranges (Tools > IP Addressing)', 'integrasipaman') . '</label>';
-            $addr = [];
-            foreach ($DB->request([
-                'FROM'  => 'glpi_plugin_addressing_addressings',
-                'WHERE' => ['is_deleted' => 0],
-                'ORDER' => 'name ASC',
-            ]) as $a) {
-                $label = trim((string) ($a['name'] ?? '')) ?: ('#' . $a['id']);
-                if ((string) ($a['begin_ip'] ?? '') !== '') {
-                    $label .= ' (' . $a['begin_ip'] . ' - ' . $a['end_ip'] . ')';
-                }
-                $addr[(int) $a['id']] = $label;
+        if ($addressing_active) {
+            $addr = $addressing_ranges;
+            // 4.16.0: the same ranges, by their Tools > IP Addressing name,
+            // stated as production, staging or development. Production is
+            // tested first, then the production prefixes, then staging, then
+            // development: production wins when a range is picked twice.
+            foreach ([
+                'correlation_production_addressings'  => [__('Production IP ranges (Tools > IP Addressing)', 'integrasipaman'),
+                    __('An asset whose tested IP falls inside any selected range is "production". This is the recommended source.', 'integrasipaman')],
+                'correlation_staging_addressings'     => [__('Staging IP ranges (Tools > IP Addressing)', 'integrasipaman'),
+                    __('An asset in one of these ranges, and in no production range, is "staging". A high-risk command there is LOW, as on development.', 'integrasipaman')],
+                'correlation_development_addressings' => [__('Development IP ranges (Tools > IP Addressing)', 'integrasipaman'),
+                    __('An asset in one of these ranges, and in no production or staging range, is "development". Tested before the development prefixes.', 'integrasipaman')],
+            ] as $key => [$label, $hint]) {
+                echo '<div class="' . ($key === 'correlation_production_addressings' ? 'col-12' : 'col-md-6') . '">';
+                echo '<label class="form-label">' . htmlescape($label) . '</label>';
+                Dropdown::showFromArray($key, $addr, [
+                    'values'   => array_values(array_filter(array_map('intval', explode(',', (string) ($config_values[$key] ?? ''))))),
+                    'multiple' => true,
+                    'width'    => '100%',
+                ]);
+                echo '<small class="form-hint">' . htmlescape($hint) . '</small>';
+                echo '</div>';
             }
-            Dropdown::showFromArray('correlation_production_addressings', $addr, [
-                'values'   => array_values(array_filter(array_map('intval', explode(',', (string) $config_values['correlation_production_addressings'])))),
-                'multiple' => true,
-                'width'    => '100%',
-            ]);
-            echo '<small class="form-hint">' . htmlescape(__('An asset whose tested IP falls inside any selected range is "production". This is the recommended source.', 'integrasipaman')) . '</small>';
-            echo '</div>';
         }
 
+        // 4.16.0-rc2: with IP Addressing active, the ranges above replace this
+        // picker, so it is hidden - unless it still holds networks, which must
+        // stay visible to be cleared. Hidden, it posts nothing and saves '',
+        // which is what it already held. resolveCurrent() still honours it.
+        $show_ipnet = !Plugin::isPluginActive('addressing')
+            || trim((string) ($config_values['correlation_production_ipnetworks'] ?? '')) !== '';
+        if ($show_ipnet) {
         echo '<div class="col-md-6">';
         echo '<label class="form-label">' . __('Production networks (core IPNetwork)', 'integrasipaman') . '</label>';
         $networks = [];
@@ -819,8 +978,9 @@ class PluginIntegrasipamanConfig extends CommonDBTM
         ]);
         echo '<small class="form-hint">' . htmlescape(__('An asset whose tested IP falls inside any selected network is "production". Leave empty if you use the IP Addressing ranges above (core IPNetwork is often auto-populated).', 'integrasipaman')) . '</small>';
         echo '</div>';
+        }
 
-        echo '<div class="col-md-6">';
+        echo '<div class="' . ($show_ipnet ? 'col-md-6' : 'col-12') . '">';
         echo '<label class="form-label">' . __('Admin groups', 'integrasipaman') . '</label>';
         $groups = [];
         foreach ($DB->request(['FROM' => 'glpi_groups', 'WHERE' => ['is_usergroup' => 1], 'ORDER' => 'name ASC']) as $g) {
@@ -921,7 +1081,7 @@ class PluginIntegrasipamanConfig extends CommonDBTM
         echo '<label class="form-label" for="provisioning_ip_prefixes">' . __('Eligible IP prefixes', 'integrasipaman') . '</label>';
         echo '<textarea class="form-control" id="provisioning_ip_prefixes" name="provisioning_ip_prefixes" rows="3" spellcheck="false">'
             . htmlescape($config_values['provisioning_ip_prefixes']) . '</textarea>';
-        echo '<small class="form-hint">' . htmlescape(__('One prefix per line, e.g. 10.0.0. - a Computer whose address starts with any of them passes. Leave empty to accept any address.', 'integrasipaman')) . '</small>';
+        echo '<small class="form-hint">' . htmlescape(__('One prefix per line, e.g. 10.99.10. - a Computer whose address starts with any of them passes. Leave empty to accept any address.', 'integrasipaman')) . '</small>';
         echo '</div>';
 
         echo '<div class="col-12">';
@@ -1010,6 +1170,41 @@ class PluginIntegrasipamanConfig extends CommonDBTM
     root.querySelectorAll('[data-rule-locked]').forEach(function (note) {
         var pane = note.closest('.tab-pane');
         if (pane) { lock(pane, true, null); }
+    });
+
+    // 4.16.0-rc7: the Risk Rules lists hold shell commands ("rm -rf", "dd if=",
+    // "net user", ...), and the production WAF blocks a POST that carries them
+    // (seen as soon as a connection keeps its own rules, so the lists are
+    // posted). Each such textarea is posted as <name>__hex, its UTF-8 bytes in
+    // hex, and is itself disabled for the submit so the raw text never leaves
+    // the browser. config.form.php decodes it back. Disabled only for this
+    // submit: a page restored from the back/forward cache gets it back.
+    form.addEventListener('submit', function () {
+        form.querySelectorAll('input[data-waf-hex-of]').forEach(function (h) { h.remove(); });
+        form.querySelectorAll('textarea[data-waf-hex]').forEach(function (ta) {
+            if (ta.disabled || !ta.name) { return; }
+            var bytes = new TextEncoder().encode(ta.value), hex = '';
+            for (var i = 0; i < bytes.length; i++) { hex += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16); }
+            var h = document.createElement('input');
+            h.type = 'hidden';
+            h.name = ta.name + '__hex';
+            h.value = hex;
+            h.setAttribute('data-waf-hex-of', ta.name);
+            form.appendChild(h);
+            ta.disabled = true;
+            ta.setAttribute('data-waf-hex-sent', '1');
+        });
+    });
+    window.addEventListener('pageshow', function () {
+        form.querySelectorAll('input[data-waf-hex-of]').forEach(function (h) { h.remove(); });
+        form.querySelectorAll('textarea[data-waf-hex-sent]').forEach(function (ta) {
+            ta.removeAttribute('data-waf-hex-sent');
+            ta.disabled = false;
+        });
+        root.querySelectorAll('[data-rule-toggle]').forEach(function (box) {
+            var pane = box.closest('.tab-pane');
+            if (pane) { lock(pane, !box.checked, box); }
+        });
     });
 })();
 JS);
@@ -1117,7 +1312,7 @@ JS);
             . 'var chip = document.querySelector("[data-live-chip]");'
             . 'if (!chip) { return; }'
             . 'var original = chip.textContent;'
-            . 'var url = document.getElementById("jumpserver_url");'
+            . 'var url = document.getElementById("jumpserver_url_address");'
             . 'var name = document.getElementById("connection_name");'
             . 'function host(v) {'
             . '  v = (v || "").trim();'

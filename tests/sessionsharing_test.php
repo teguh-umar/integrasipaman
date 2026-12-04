@@ -47,21 +47,21 @@ $NOW = strtotime('2026-10-12 12:00:00');
 
 // The two rows found on production, as they are stored.
 $share_by_link = [
-    'id' => 1, 'username' => 'Sysadmin Eight(sysadmin.eight)', 'status' => 'success',
+    'id' => 1, 'username' => 'Admin User 13(admin.user13)', 'status' => 'success',
     'source_id' => 'sh-1', 'date_creation' => '2026-08-29 07:24:40',
     'message' => json_encode([
         'id' => 'sh-1', 'verify_code' => 'SECRET-111', 'expired_time' => 60, 'users_display' => [],
-        'session' => ['id' => '77648721-6f28-4c90-90e1-36ce7c79f33e'], 'creator' => ['id' => 'u1', 'name' => 'Sysadmin Eight(sysadmin.eight)'],
-        'is_active' => true, 'date_created' => '2026/08/22 09:00:00 +0000', 'created_by' => 'Sysadmin Eight(sysadmin.eight)',
+        'session' => ['id' => '77648721-6f28-4c90-90e1-36ce7c79f33e'], 'creator' => ['id' => 'u1', 'name' => 'Admin User 13(admin.user13)'],
+        'is_active' => true, 'date_created' => '2026/08/22 09:00:00 +0000', 'created_by' => 'Admin User 13(admin.user13)',
     ]),
 ];
 $share_named = [
-    'id' => 2, 'username' => 'Sysadmin Eight(sysadmin.eight)', 'status' => 'success',
+    'id' => 2, 'username' => 'Admin User 13(admin.user13)', 'status' => 'success',
     'source_id' => 'sh-2', 'date_creation' => '2026-08-29 07:24:41',
     'message' => json_encode([
-        'id' => 'sh-2', 'verify_code' => 'SECRET-222', 'expired_time' => 60, 'users_display' => ['Sample User 22(sample.user22-e)'],
-        'session' => ['id' => '94c7a001-01a2-4b33-a5c3-f8d538a7301d'], 'creator' => ['id' => 'u1', 'name' => 'Sysadmin Eight(sysadmin.eight)'],
-        'is_active' => true, 'date_created' => '2026-10-12T11:30:00+00:00', 'created_by' => 'Sysadmin Eight(sysadmin.eight)',
+        'id' => 'sh-2', 'verify_code' => 'SECRET-222', 'expired_time' => 60, 'users_display' => ['Sample User 18(sample.user18-e)'],
+        'session' => ['id' => '94c7a001-01a2-4b33-a5c3-f8d538a7301d'], 'creator' => ['id' => 'u1', 'name' => 'Admin User 13(admin.user13)'],
+        'is_active' => true, 'date_created' => '2026-10-12T11:30:00+00:00', 'created_by' => 'Admin User 13(admin.user13)',
     ]),
 ];
 
@@ -83,16 +83,16 @@ check($S::describe($bad_time, null, $NOW)['shared_at_known'] === false, 'a value
 // --- WITH WHOM -------------------------------------------------------------------------
 check($d['by_link'] === true && $d['recipients'] === [], 'an empty list is a share by link and code');
 check($S::recipientsText($d) === 'Anyone with the link and code', 'and is said in words, not left as an empty cell');
-check($d2['by_link'] === false && $d2['recipients'] === ['Sample User 22(sample.user22-e)'], 'a named recipient is listed');
-check($S::recipientsText($d2) === 'Sample User 22(sample.user22-e)', 'and shown by name');
+check($d2['by_link'] === false && $d2['recipients'] === ['Sample User 18(sample.user18-e)'], 'a named recipient is listed');
+check($S::recipientsText($d2) === 'Sample User 18(sample.user18-e)', 'and shown by name');
 $many = $share_named; $m = json_decode($many['message'], true); $m['users_display'] = ['A(a)', '', '  ', 'B(b)', ['x']]; $many['message'] = json_encode($m);
 check($S::describe($many, null, $NOW)['recipients'] === ['A(a)', 'B(b)'], 'blank and non-text entries in the list are dropped');
 check($S::recipientsText($S::describe($many, null, $NOW)) === 'A(a), B(b)', 'several recipients are joined');
 
 // --- WHO shared -------------------------------------------------------------------------
-check($d['shared_by'] === 'Sysadmin Eight(sysadmin.eight)', 'the creator is shown');
+check($d['shared_by'] === 'Admin User 13(admin.user13)', 'the creator is shown');
 $no_by = $share_named; $m = json_decode($no_by['message'], true); unset($m['created_by']); $no_by['message'] = json_encode($m);
-check($S::describe($no_by, null, $NOW)['shared_by'] === 'Sysadmin Eight(sysadmin.eight)', 'without created_by, the creator object\'s name is used');
+check($S::describe($no_by, null, $NOW)['shared_by'] === 'Admin User 13(admin.user13)', 'without created_by, the creator object\'s name is used');
 
 // --- STATUS and expiry -------------------------------------------------------------------
 check($d['expires_at'] === '2026-08-22 10:00:00' && $d['status'] === 'expired', 'a share of 60 minutes made in August has expired, whatever the stored status said');
@@ -134,10 +134,10 @@ check(array_column($S::find(['from' => '2026-10-01'], $NOW), 'id') === ['sh-2'],
 check(array_column($S::find(['to' => '2026-08-31'], $NOW), 'id') === ['sh-1'], 'to: includes the whole last day');
 check(array_column($S::find(['from' => '2026-10-12', 'to' => '2026-10-12'], $NOW), 'id') === ['sh-2'], 'one day');
 check(count($S::find(['from' => 'garbage', 'to' => '2026-13-45'], $NOW)) === 2, 'a date that is not a date is ignored, not applied');
-check(array_column($S::find(['q' => 'eighteen'], $NOW), 'id') === ['sh-2'], 'search finds a recipient, in any case');
+check(array_column($S::find(['q' => 'SAMPLE user 18'], $NOW), 'id') === ['sh-2'], 'search finds a recipient, in any case');
 check(array_column($S::find(['q' => 'DB-PROD'], $NOW), 'id') === ['sh-2'], 'an asset');
 check(array_column($S::find(['q' => '77648721'], $NOW), 'id') === ['sh-1'], 'a session id');
-check(count($S::find(['q' => 'sysadmin.eight)'], $NOW)) === 2, 'the creator');
+check(count($S::find(['q' => 'admin USER 13'], $NOW)) === 2, 'the creator');
 check($S::find(['q' => 'nobody'], $NOW) === [], 'and nothing when nothing matches');
 
 $DB->logs = []; $DB->requests = [];
@@ -186,13 +186,13 @@ $join_row = static fn (string $id, string $when, string $who): array => [
     'source_id'     => $id,
     'message'       => json_encode([
         'id' => $id, 'joiner' => ['name' => $who], 'session' => '94c7a001-01a2-4b33-a5c3-f8d538a7301d',
-        'remote_addr' => '10.0.2.41', 'login_from' => ['value' => 'WT', 'label' => 'Web Terminal'],
+        'remote_addr' => '10.99.2.41', 'login_from' => ['value' => 'WT', 'label' => 'Web Terminal'],
         'is_success' => true, 'date_joined' => $when,
     ]),
 ];
 
 $DB->requests = [];
-$DB->logs     = [$join_row('jn-2', '2026-10-16 23:35:45', 'Sysadmin Sixteen'), $join_row('jn-1', '2026-10-15 08:00:00', 'Sample User 31teen')];
+$DB->logs     = [$join_row('jn-2', '2026-10-16 23:35:45', 'Sample User 03'), $join_row('jn-1', '2026-10-15 08:00:00', 'Joiner Beta')];
 $DB->sessions = [['jms_id' => '94c7a001-01a2-4b33-a5c3-f8d538a7301d', 'asset' => 'db-prod-02', 'jms_user' => 'agus(agus)']];
 
 $joins = $S::findJoins([]);
@@ -218,8 +218,8 @@ $S::findJoins(['from' => 'garbage', 'to' => '2026-13-45']);
 check(array_filter($DB->requests[0]['WHERE'], 'is_array') === [] || !str_contains(json_encode($DB->requests[0]['WHERE']), 'garbage'),
       'a date that is not a date never reaches the query');
 
-check(array_column($S::findJoins(['q' => 'seventeen']), 'id') === ['jn-1'], 'search finds a joiner, in any case');
-check(array_column($S::findJoins(['q' => '10.0.2.41']), 'id') === ['jn-2', 'jn-1'], 'and the address they came from');
+check(array_column($S::findJoins(['q' => 'joiner BETA']), 'id') === ['jn-1'], 'search finds a joiner, in any case');
+check(array_column($S::findJoins(['q' => '10.99.2.41']), 'id') === ['jn-2', 'jn-1'], 'and the address they came from');
 
 echo $fails === 0 ? "\nALL PASS\n" : "\n$fails FAILURE(S)\n";
 exit($fails === 0 ? 0 : 1);

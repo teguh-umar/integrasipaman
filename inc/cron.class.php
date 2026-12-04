@@ -216,7 +216,7 @@ class PluginIntegrasipamanCron extends CommonDBTM
         // stream has provably run past $start_date.
         //
         // DO NOT "fix" this by switching to days/days__lt. Probed live against
-        // paman.example.com 2026-09-22: both return **HTTP 500** on this
+        // paman.example.org 2026-09-22: both return **HTTP 500** on this
         // endpoint, with and without `order`, so it is the parameter itself
         // and not an interaction. Sending days= would kill every pull.
         //
@@ -768,7 +768,7 @@ class PluginIntegrasipamanCron extends CommonDBTM
      *
      *   username  is the JOINER, not `created_by`. On these entries
      *             `created_by` is the terminal component that wrote the
-     *             record (e.g. "[Terminal]-PAM-SERVER-jms_terminal-kB"), which is
+     *             record (e.g. "[KoKo]-VM-HQ-PAMAN-jms_koko-kB"), which is
      *             machinery, not a person. The person is `joiner.name`.
      *   status    'failed' covers a refused join as well as a failed one.
      *             `reason` says which, and it stays readable in the stored

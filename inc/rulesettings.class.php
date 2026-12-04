@@ -56,6 +56,10 @@ class PluginIntegrasipamanRuleSettings
             'jumpserver_admin_users',
             'jumpserver_production_ip_prefixes',
             'jumpserver_development_ip_prefixes',
+            // 4.16.0-rc3: the fallback by IP Addressing range, beside the prefixes.
+            'jumpserver_production_addressings',
+            'jumpserver_staging_addressings',
+            'jumpserver_development_addressings',
             'jumpserver_command_categories',
             'jumpserver_shared_session_note',
             'jumpserver_direct_access_note',
@@ -64,6 +68,8 @@ class PluginIntegrasipamanRuleSettings
             'correlation_match_mode',
             'correlation_production_ipnetworks',
             'correlation_production_addressings',
+            'correlation_staging_addressings',
+            'correlation_development_addressings',
             'correlation_admin_groups',
         ],
         self::SECTION_PROVISIONING => [

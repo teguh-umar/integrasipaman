@@ -73,9 +73,9 @@ namespace {
         return [
             'date_creation' => '2026-10-22 10:51:42',
             'event_type'    => $event,
-            'username'      => 'Sample User 29(sample.user29-e)',
+            'username'      => 'Sample User 12(sample.user12-e)',
             'asset_name'    => $asset_name,
-            'ip_address'    => '10.0.242.126',
+            'ip_address'    => '10.99.242.126',
             'status'        => 'success',
             'message'       => json_encode($json),
         ];
@@ -87,25 +87,25 @@ namespace {
     // 863 of 1293: a web/console login session. NOT an asset, though it ends in "(ip)".
     $r = $D::resourceParts(logrow([
         'resource_type' => 'User Session',
-        'resource'      => 'Sample User 29(sample.user29-e)(10.0.242.126)',
-    ], 'Sample User 29(sample.user29-e)(10.0.242.126)'));
+        'resource'      => 'Sample User 12(sample.user12-e)(10.99.242.126)',
+    ], 'Sample User 12(sample.user12-e)(10.99.242.126)'));
     check($r['type'] === 'User Session', 'a UserSession row reports its real type');
-    check($r['value'] === 'Sample User 29(sample.user29-e)(10.0.242.126)', 'and keeps the resource value intact');
+    check($r['value'] === 'Sample User 12(sample.user12-e)(10.99.242.126)', 'and keeps the resource value intact');
     check($r['is_asset'] === false, 'a UserSession is not an asset, despite the trailing "(ip)"');
 
     // 38 of 1293: a genuine asset. Already formatted name(IP) - what the user asked for.
     $r = $D::resourceParts(logrow([
         'resource_type' => 'Host',
-        'resource'      => 'VM-APP-07(10.0.0.160)',
-    ], 'VM-APP-07(10.0.0.160)'));
+        'resource'      => 'VM-SERVER-30(10.99.10.160)',
+    ], 'VM-SERVER-30(10.99.10.160)'));
     check($r['is_asset'] === true, 'a Host is an asset');
-    check($r['value'] === 'VM-APP-07(10.0.0.160)', 'and already reads asset(IP) with no reformatting');
+    check($r['value'] === 'VM-SERVER-30(10.99.10.160)', 'and already reads asset(IP) with no reformatting');
 
     // 3 of 1293.
     $r = $D::resourceParts(logrow([
         'resource_type' => 'Asset',
-        'resource'      => 'VM-DEV-CTRL(10.0.3.111)',
-    ], 'VM-DEV-CTRL(10.0.3.111)'));
+        'resource'      => 'VM-SERVER-07(10.99.3.111)',
+    ], 'VM-SERVER-07(10.99.3.111)'));
     check($r['is_asset'] === true, 'an Asset is an asset');
 
     // 50 of 1293: an authorization RULE that happens to be named after a server.
@@ -113,16 +113,16 @@ namespace {
     // guess from the display string.
     $r = $D::resourceParts(logrow([
         'resource_type' => 'Asset Authorization',
-        'resource'      => 'SVR-Database One',
-    ], 'SVR-Database One'));
+        'resource'      => 'SVR-Database ORG',
+    ], 'SVR-Database ORG'));
     check($r['is_asset'] === false, 'an Asset Authorization is a permission rule, not an asset');
 
     // 32 of 1293: an account ON an asset. The asset is inside the parens, but
     // digging it out would be exactly the string-guessing that caused the bug.
     $r = $D::resourceParts(logrow([
         'resource_type' => 'Account',
-        'resource'      => 'developers(VM-DEV2-SAMPLE)',
-    ], 'developers(VM-DEV2-SAMPLE)'));
+        'resource'      => 'developers(VM-SERVER-14)',
+    ], 'developers(VM-SERVER-14)'));
     check($r['is_asset'] === false, 'an Account is not an asset, even though an asset name sits in its parens');
 
     // --- shapes that must not take the page down --------------------------------------
@@ -130,8 +130,8 @@ namespace {
     // `action` already arrives as {value,label}; resource_type may on some version.
     $r = $D::resourceParts(logrow([
         'resource_type' => ['value' => 'host', 'label' => 'Host'],
-        'resource'      => 'VM-APP-07(10.0.0.160)',
-    ], 'VM-APP-07(10.0.0.160)'));
+        'resource'      => 'VM-SERVER-30(10.99.10.160)',
+    ], 'VM-SERVER-30(10.99.10.160)'));
     check($r['type'] === 'Host', 'a {value,label} resource_type is read by its label, not stringified');
     check($r['is_asset'] === true, 'and still classifies');
 
@@ -155,18 +155,18 @@ namespace {
 
     $entry = $D::recentEntry(logrow([
         'resource_type' => 'User Session',
-        'resource'      => 'Sample User 29(sample.user29-e)(10.0.242.126)',
-    ], 'Sample User 29(sample.user29-e)(10.0.242.126)'));
+        'resource'      => 'Sample User 12(sample.user12-e)(10.99.242.126)',
+    ], 'Sample User 12(sample.user12-e)(10.99.242.126)'));
     check(strpos($entry['label'], '@') === false,
           'a non-asset row no longer renders "user@asset" on the card');
-    check(substr_count($entry['label'], 'Sample User 29') === 1,
+    check(substr_count($entry['label'], 'Sample User 12') === 1,
           'and names the person once, not twice');
 
     $entry = $D::recentEntry(logrow([
         'resource_type' => 'Host',
-        'resource'      => 'VM-APP-07(10.0.0.160)',
-    ], 'VM-APP-07(10.0.0.160)'));
-    check(strpos($entry['label'], '@VM-APP-07(10.0.0.160)') !== false,
+        'resource'      => 'VM-SERVER-30(10.99.10.160)',
+    ], 'VM-SERVER-30(10.99.10.160)'));
+    check(strpos($entry['label'], '@VM-SERVER-30(10.99.10.160)') !== false,
           'a genuine asset row still shows user@asset, which is the one case that reading was right');
 
     // Nothing here may pre-encode: the widget escapes labels itself.

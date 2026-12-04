@@ -51,13 +51,13 @@ if (!class_exists('CommonDBTM')) { class CommonDBTM {} }
 require_once __DIR__ . '/../inc/provisioning.class.php';
 $P = 'PluginIntegrasipamanProvisioning';
 
-$computer = ['id' => 123, 'name' => 'VM-HQ-APP-01', 'comment' => 'app server'];
-$payload  = $P::buildPayload($computer, '10.0.0.24', 'node-hq-app', 5);
+$computer = ['id' => 123, 'name' => 'VM-SERVER-19', 'comment' => 'app server'];
+$payload  = $P::buildPayload($computer, '10.99.10.24', 'node-hq-app', 5);
 
-check(($payload['address'] ?? null) === '10.0.0.24',
+check(($payload['address'] ?? null) === '10.99.10.24',
       'the address goes in `address` - `ip` is the v2 field name and is what made the old code fail');
 check(!array_key_exists('ip', $payload), 'no `ip` key is sent at all');
-check(($payload['name'] ?? null) === 'VM-HQ-APP-01', 'the GLPI name is the PAMAN host name');
+check(($payload['name'] ?? null) === 'VM-SERVER-19', 'the GLPI name is the PAMAN host name');
 check(($payload['platform']['id'] ?? null) === 5, 'platform is sent as an object carrying an int id');
 check(($payload['nodes'][0]['id'] ?? null) === 'node-hq-app', 'nodes is a list of objects carrying ids');
 check(count($payload['nodes'] ?? []) === 1, 'exactly one node is sent');
@@ -66,12 +66,12 @@ check(strpos((string) ($payload['comment'] ?? ''), '123') !== false,
       'the comment carries the GLPI Computer id, so PAMAN points back at the source of truth');
 
 // --- the hash is order-independent and content-sensitive --------------
-$same_other_order = ['address' => '10.0.0.24'] + $payload;
+$same_other_order = ['address' => '10.99.10.24'] + $payload;
 check($P::payloadHash($payload) === $P::payloadHash($same_other_order),
       'the hash ignores key order - otherwise an unrelated code change would flag every asset as drifted');
 
 $moved = $payload;
-$moved['address'] = '10.0.0.25';
+$moved['address'] = '10.99.10.25';
 check($P::payloadHash($payload) !== $P::payloadHash($moved), 'a changed address changes the hash');
 
 // --- drift names the fields, not just the fact ------------------------
@@ -79,7 +79,7 @@ $drift = $P::driftFields($payload, $moved);
 check($drift === ['address'], 'drift names exactly the field that moved (got ' . implode(',', $drift) . ')');
 
 $renamed = $payload;
-$renamed['name']    = 'VM-HQ-APP-02';
+$renamed['name']    = 'VM-SERVER-20';
 $renamed['comment'] = 'renamed';
 $drift = $P::driftFields($payload, $renamed);
 sort($drift);
@@ -132,7 +132,7 @@ $A = 'PluginIntegrasipamanProvisioningAction';
 $r = $A::interpretLookup([]);
 check($r['action'] === 'create', 'no host at that address => create one');
 
-$r = $A::interpretLookup([['id' => 'abc-123', 'name' => 'VM-HQ-APP-01']]);
+$r = $A::interpretLookup([['id' => 'abc-123', 'name' => 'VM-SERVER-19']]);
 check($r['action'] === 'adopt', 'exactly one host at that address => adopt it rather than duplicate it');
 check($r['asset_id'] === 'abc-123', 'the adopted host id is carried back');
 

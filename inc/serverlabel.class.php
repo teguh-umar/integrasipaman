@@ -6,10 +6,10 @@
  * -------------------------------------------------------------------------
  * The name the UI calls the JumpServer instance by (v3.10.0, user decision
  * 2026-10-04). Until 3.9.0 every screen said "PAMAN", the name of the one
- * instance this plugin was written against (paman.example.com). It is now the
+ * instance this plugin was written against (paman.example.org). It is now the
  * first DNS label of the configured JumpServer URL, in capitals:
  *
- *   https://paman.example.com        -> PAMAN
+ *   https://paman.example.org        -> PAMAN
  *   bastion.somedomain.com:8443    -> BASTION
  *   https://10.1.2.3 / empty / bad -> JumpServer
  *

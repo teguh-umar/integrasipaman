@@ -109,16 +109,39 @@ class PluginIntegrasipamanCorrelation extends CommonGLPI
      * @param array<int,string> $prod_prefixes
      * @param array<int,string> $dev_prefixes
      */
-    public static function classFor(string $ip, array $prod_prefixes, array $dev_prefixes): string
+    public static function classFor(string $ip, array $prod_prefixes, array $dev_prefixes, array $fallback_ranges = []): string
     {
-        if (self::prefixMatch($ip, $prod_prefixes)) {
+        // 4.16.0-rc3: the Risk Rules fallback ranges (Tools > IP Addressing)
+        // sit beside the prefixes, in the same order: production first, so it
+        // wins every tie, then staging, then development.
+        $ips = $ip !== '' ? [$ip] : [];
+        if (self::prefixMatch($ip, $prod_prefixes) || self::matchRange($ips, $fallback_ranges['production'] ?? []) > 0) {
             return 'production';
         }
-        if (self::prefixMatch($ip, $dev_prefixes)) {
+        if (self::matchRange($ips, $fallback_ranges['staging'] ?? []) > 0) {
+            return 'staging';
+        }
+        if (self::prefixMatch($ip, $dev_prefixes) || self::matchRange($ips, $fallback_ranges['development'] ?? []) > 0) {
             return 'development';
         }
 
         return '';
+    }
+
+    /**
+     * 4.16.0-rc3: the Risk Rules fallback ranges of a rule set, loaded from
+     * Tools > IP Addressing. Empty lists when none are picked (no query).
+     *
+     * @param array<string,mixed> $cfg a rule set, as RuleSettings::current() gives it
+     * @return array{production: array<int, array{id:int,begin:int,end:int}>, staging: array<int, array{id:int,begin:int,end:int}>, development: array<int, array{id:int,begin:int,end:int}>}
+     */
+    public static function fallbackRanges(array $cfg): array
+    {
+        return [
+            'production'  => self::loadProductionRanges(self::idList((string) ($cfg['jumpserver_production_addressings'] ?? ''))),
+            'staging'     => self::loadProductionRanges(self::idList((string) ($cfg['jumpserver_staging_addressings'] ?? ''))),
+            'development' => self::loadProductionRanges(self::idList((string) ($cfg['jumpserver_development_addressings'] ?? ''))),
+        ];
     }
 
     /**
@@ -208,10 +231,18 @@ class PluginIntegrasipamanCorrelation extends CommonGLPI
 
         $nets      = self::loadProductionNetworks(self::idList((string) ($cfg['correlation_production_ipnetworks'] ?? '')));
         $ranges    = self::loadProductionRanges(self::idList((string) ($cfg['correlation_production_addressings'] ?? '')));
+        // 4.16.0: IP Addressing ranges the operator states as staging or
+        // development. Tested only after every production source.
+        $env_ranges = [
+            'staging'     => self::loadProductionRanges(self::idList((string) ($cfg['correlation_staging_addressings'] ?? ''))),
+            'development' => self::loadProductionRanges(self::idList((string) ($cfg['correlation_development_addressings'] ?? ''))),
+        ];
         $group_ids = self::idList((string) ($cfg['correlation_admin_groups'] ?? ''));
         $prefixes  = PluginIntegrasipamanRiskEval::parseList((string) ($cfg['jumpserver_production_ip_prefixes'] ?? ''));
         $dev_prefixes = PluginIntegrasipamanRiskEval::parseList((string) ($cfg['jumpserver_development_ip_prefixes'] ?? ''));
         $admins    = PluginIntegrasipamanRiskEval::parseList((string) ($cfg['jumpserver_admin_users'] ?? ''));
+        // 4.16.0-rc3: the Risk Rules fallback ranges, beside the prefixes.
+        $fb_ranges = self::fallbackRanges($cfg);
 
         // A classification-relevant change (asset_class / is_admin flip,
         // or a first resolve whose verdict differs from what the prefix /
@@ -221,7 +252,7 @@ class PluginIntegrasipamanCorrelation extends CommonGLPI
         $bump   = false;
         self::repairDanglingLinks();
 
-        $assets = self::resolveAssetRows($nets, $ranges, $prefixes, $dev_prefixes, $mode, $deadline, $bump);
+        $assets = self::resolveAssetRows($nets, $ranges, $prefixes, $dev_prefixes, $mode, $deadline, $bump, $env_ranges, $fb_ranges);
         $users  = self::resolveUserRows($group_ids, $admins, $deadline, $bump);
 
         if ($bump) {
@@ -577,9 +608,10 @@ class PluginIntegrasipamanCorrelation extends CommonGLPI
      * @param array<int, array{id:int,net:int,mask:int}>  $nets
      * @param array<int, array{id:int,begin:int,end:int}> $ranges
      * @param array<int,string>                           $prefixes
+     * @param array<string, array<int, array{id:int,begin:int,end:int}>> $env_ranges 'staging' / 'development' => ranges
      * @return array<string,int>
      */
-    private static function resolveAssetRows(array $nets, array $ranges, array $prefixes, array $dev_prefixes, string $mode, float $deadline, bool &$bump): array
+    private static function resolveAssetRows(array $nets, array $ranges, array $prefixes, array $dev_prefixes, string $mode, float $deadline, bool &$bump, array $env_ranges = [], array $fb_ranges = []): array
     {
         global $DB;
         $stats = ['total' => 0, 'resolved' => 0, 'prefix_fallback' => 0, 'manual' => 0, 'unresolved' => 0];
@@ -594,7 +626,7 @@ class PluginIntegrasipamanCorrelation extends CommonGLPI
                 break;
             }
             try {
-                $vals = self::resolveAssetRow($row, $nets, $ranges, $prefixes, $dev_prefixes, $mode);
+                $vals = self::resolveAssetRow($row, $nets, $ranges, $prefixes, $dev_prefixes, $mode, $env_ranges, $fb_ranges);
             } catch (\Throwable $e) {
                 trigger_error(sprintf('correlation: asset row %d failed: %s', (int) $row['id'], $e->getMessage()), E_USER_WARNING);
                 continue;
@@ -610,7 +642,7 @@ class PluginIntegrasipamanCorrelation extends CommonGLPI
             } elseif ($first
                 && self::firstResolveDiffers(
                     (string) $vals['asset_class'],
-                    self::classFor((string) ($row['parsed_ip'] ?? ''), $prefixes, $dev_prefixes)
+                    self::classFor((string) ($row['parsed_ip'] ?? ''), $prefixes, $dev_prefixes, $fb_ranges)
                 )) {
                 // First real resolve whose verdict differs from what the
                 // prefix fallback (what Piece 2 used at eval time) would
@@ -636,9 +668,10 @@ class PluginIntegrasipamanCorrelation extends CommonGLPI
      * @param array<int, array{id:int,net:int,mask:int}>   $nets
      * @param array<int, array{id:int,begin:int,end:int}>  $ranges
      * @param array<int,string>                            $prefixes
+     * @param array<string, array<int, array{id:int,begin:int,end:int}>> $env_ranges 'staging' / 'development' => ranges
      * @return array<string,mixed> columns to write
      */
-    private static function resolveAssetRow(array $row, array $nets, array $ranges, array $prefixes, array $dev_prefixes, string $mode): array
+    private static function resolveAssetRow(array $row, array $nets, array $ranges, array $prefixes, array $dev_prefixes, string $mode, array $env_ranges = [], array $fb_ranges = []): array
     {
         $ip   = (string) ($row['parsed_ip'] ?? '');
         $name = (string) ($row['parsed_name'] ?? '');
@@ -652,13 +685,18 @@ class PluginIntegrasipamanCorrelation extends CommonGLPI
             ? self::findComputer($ip, $name, true)
             : self::findComputer($ip, $name);
 
+        // The addresses the staging / development ranges are tested against
+        // below: the same ones the production test used.
+        $tested = $ip !== '' ? [$ip] : [];
         if ($mode === 'name_only' || ($mode === 'hybrid_name' && $computers_id > 0)) {
-            [$prod, $ref_id, $src] = self::testProduction($computers_id > 0 ? self::computerIps($computers_id) : [], $nets, $ranges);
+            $tested = $computers_id > 0 ? self::computerIps($computers_id) : [];
+            [$prod, $ref_id, $src] = self::testProduction($tested, $nets, $ranges);
             $via = 'computer_ip';
         } else {
             [$prod, $ref_id, $src] = self::testProduction($ip !== '' ? [$ip] : [], $nets, $ranges);
             $via = $src;   // 'ipnet' or 'addr_range'
             if (!$prod && $mode === 'hybrid' && $computers_id > 0) {
+                $tested = array_values(array_unique(array_merge($tested, self::computerIps($computers_id))));
                 [$prod, $ref_id, $src] = self::testProduction(self::computerIps($computers_id), $nets, $ranges);
                 $via = 'computer_ip';
             }
@@ -668,14 +706,31 @@ class PluginIntegrasipamanCorrelation extends CommonGLPI
             return self::assetVals($computers_id, $ref_id, 'production', $via);
         }
 
-        // No GLPI-native production evidence. Fall back to the prefix
-        // lists, which is the only source development has at all.
-        $class = self::classFor($ip, $prefixes, $dev_prefixes);
+        // No GLPI-native production evidence. The production prefix list
+        // still comes before any staging / development source: production
+        // wins every tie (see classFor()).
+        // 4.16.0-rc3: with the Risk Rules fallback ranges, which are tested
+        // against the parsed IP like the prefixes, in every match mode.
+        $class = self::classFor($ip, $prefixes, $dev_prefixes, $fb_ranges);
         if ($class === 'production') {
             return self::assetVals($computers_id, 0, 'production', 'prefix_fallback');
         }
-        if ($class === 'development') {
-            return self::assetVals($computers_id, 0, 'development', 'prefix_fallback');
+
+        // 4.16.0: IP Addressing ranges the operator states as staging or
+        // development, by range in Tools > IP Addressing. Staging first: it
+        // is the narrower statement. The matched range id goes where the
+        // production range id goes.
+        foreach (['staging', 'development'] as $env) {
+            $range_id = self::matchRange($tested, $env_ranges[$env] ?? []);
+            if ($range_id > 0) {
+                return self::assetVals($computers_id, $range_id, $env, 'addr_range');
+            }
+        }
+
+        // A fallback verdict (prefix or Risk Rules range); 'prefix_fallback'
+        // keeps its meaning of "from the Risk Rules fallback" in the stats.
+        if ($class === 'staging' || $class === 'development') {
+            return self::assetVals($computers_id, 0, $class, 'prefix_fallback');
         }
 
         // Staging boxes, by name, and ONLY where nothing else decided.
@@ -693,8 +748,10 @@ class PluginIntegrasipamanCorrelation extends CommonGLPI
         // production asset scored LOW is blindness - the exact failure this
         // feature exists to remove. A staging box wrongly called production
         // only costs noise. Same asymmetry that decides the prefix tie-break.
+        // 4.16.0: stated as 'staging' rather than 'development'. It scores
+        // the same (LOW), and the report and the asset map now say which.
         if (self::isStagingName($name)) {
-            return self::assetVals($computers_id, 0, 'development', 'staging_name');
+            return self::assetVals($computers_id, 0, 'staging', 'staging_name');
         }
 
         return self::assetVals($computers_id, 0, '', 'unresolved');
@@ -838,6 +895,31 @@ class PluginIntegrasipamanCorrelation extends CommonGLPI
             }
         }
         return [false, 0, 'ipnet'];
+    }
+
+    /**
+     * Id of the first range that holds any of $ips, 0 if none.
+     *
+     * @param array<int,string>                          $ips
+     * @param array<int, array{id:int,begin:int,end:int}> $ranges
+     */
+    private static function matchRange(array $ips, array $ranges): int
+    {
+        if ($ranges === []) {
+            return 0;
+        }
+        foreach ($ips as $ipstr) {
+            $ipl = self::ipv4ToLong((string) $ipstr);
+            if ($ipl === null) {
+                continue;
+            }
+            foreach ($ranges as $r) {
+                if ($ipl >= $r['begin'] && $ipl <= $r['end']) {
+                    return $r['id'];
+                }
+            }
+        }
+        return 0;
     }
 
     // --- user resolution --------------------------------------------

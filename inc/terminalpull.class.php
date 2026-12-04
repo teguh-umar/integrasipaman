@@ -315,7 +315,7 @@ class PluginIntegrasipamanTerminalPull extends CommonDBTM
         // when it is safe to stop paging early. See inc/apiwindow.class.php.
         //
         // DO NOT switch this to days/days__lt: probed live 2026-09-22 against
-        // paman.example.com, both return **HTTP 500** here, with and without
+        // paman.example.org, both return **HTTP 500** here, with and without
         // `order`. `order` itself IS honoured, so the early stop engages and
         // the pull is already bounded. Re-probe before reopening this.
         $acc = ['fetched' => 0, 'inserted' => 0, 'skipped' => 0, 'empty_id' => 0, 'null_date' => 0];

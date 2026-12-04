@@ -3,7 +3,7 @@
 //
 // v3.10.0: the UI no longer says "PAMAN" by name. The word is the first DNS
 // label of the configured JumpServer URL (user decision 2026-10-04:
-// paman.example.com -> PAMAN, bastion.somedomain.com -> BASTION).
+// paman.example.org -> PAMAN, bastion.somedomain.com -> BASTION).
 //
 // Two things can go wrong silently. The parser can hand back something that
 // is not a name (an octet of an IP address, an empty string), and it then
@@ -41,12 +41,12 @@ $L = 'PluginIntegrasipamanServerLabel';
 // --- the parser -------------------------------------------------------------
 $cases = [
     // the production value, in the shapes an admin may have typed it
-    'https://paman.example.com'            => 'PAMAN',
-    'paman.example.com'                    => 'PAMAN',
-    'https://paman.example.com:8443/api'   => 'PAMAN',
-    'https://paman.example.com/'           => 'PAMAN',
-    '  https://PAMAN.example.com  '        => 'PAMAN',
-    'http://paman.example.com./'           => 'PAMAN',
+    'https://paman.example.org'            => 'PAMAN',
+    'paman.example.org'                    => 'PAMAN',
+    'https://paman.example.org:8443/api'   => 'PAMAN',
+    'https://paman.example.org/'           => 'PAMAN',
+    '  https://PAMAN.example.org  '        => 'PAMAN',
+    'http://paman.example.org./'           => 'PAMAN',
     // the user's own example
     'bastion.somedomain.com'             => 'BASTION',
     'bastion.somedomain.com:8443'        => 'BASTION',
@@ -77,7 +77,7 @@ foreach (array_keys($cases) as $url) {
 }
 
 // --- get(): reads the connection's URL, once per request ---------------------
-useUrl('https://paman.example.com');
+useUrl('https://paman.example.org');
 $L::reset();
 check($L::get() === 'PAMAN', 'get() derives the label from the connection URL');
 check($GLOBALS['CFG_READS'] === 0, 'and does not look for it in glpi_configs any more');
@@ -97,13 +97,13 @@ check($L::get() === 'JumpServer', 'no connection at all (a fresh install) falls 
 // --- one label per connection (code review, 4.0.0) ----------------------------
 // A cron run loops over the connections and a batch of sends can span two of
 // them. One cached label named every one of them by the first.
-PluginIntegrasipamanConnection::setCurrent(['id' => 1, 'url' => 'https://paman.example.com']);
+PluginIntegrasipamanConnection::setCurrent(['id' => 1, 'url' => 'https://paman.example.org']);
 $L::reset();
 check($L::get() === 'PAMAN', 'the first connection is named by its own URL');
 PluginIntegrasipamanConnection::setCurrent(['id' => 2, 'url' => 'https://bastion.subsidiary.example']);
 check($L::get() === 'BASTION', 'switching to another connection switches the word, without a reset');
 check($L::in('Could not reach {server}') === 'Could not reach BASTION', 'and in() follows');
-PluginIntegrasipamanConnection::setCurrent(['id' => 1, 'url' => 'https://paman.example.com']);
+PluginIntegrasipamanConnection::setCurrent(['id' => 1, 'url' => 'https://paman.example.org']);
 check($L::get() === 'PAMAN', 'and back');
 // --- in(): the token --------------------------------------------------------
 useUrl('bastion.somedomain.com');

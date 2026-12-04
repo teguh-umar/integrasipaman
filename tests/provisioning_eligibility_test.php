@@ -38,21 +38,21 @@ PluginIntegrasipamanConnection::setCurrent(['url' => 'https://paman.example.org'
 $P = 'PluginIntegrasipamanProvisioning';
 
 // --- address selection ------------------------------------------------
-check($P::pickAddress(['10.0.0.24']) === '10.0.0.24', 'a single routable address is used');
+check($P::pickAddress(['10.99.10.24']) === '10.99.10.24', 'a single routable address is used');
 check($P::pickAddress([]) === '', 'no addresses at all yields the empty string');
 check($P::pickAddress(['127.0.0.1']) === '', 'loopback alone is not an address worth sending');
 check($P::pickAddress(['0.0.0.0']) === '', '0.0.0.0 is rejected');
 check($P::pickAddress(['169.254.11.9']) === '', 'an APIPA address is rejected - it means DHCP failed');
 check($P::pickAddress(['fe80::1']) === '', 'IPv6 is rejected: PAMAN hosts here are addressed by IPv4');
-check($P::pickAddress(['127.0.0.1', '10.0.0.24']) === '10.0.0.24',
+check($P::pickAddress(['127.0.0.1', '10.99.10.24']) === '10.99.10.24',
       'a routable address wins over loopback regardless of order');
-check($P::pickAddress(['10.0.0.24', '127.0.0.1']) === '10.0.0.24',
+check($P::pickAddress(['10.99.10.24', '127.0.0.1']) === '10.99.10.24',
       '...and the same in the other order');
 
 // Determinism matters more than which one is "right": the same Computer
 // must not send a different address on Tuesday than it did on Monday, or
 // every resend looks like drift.
-check($P::pickAddress(['10.0.1.8', '10.0.0.24']) === $P::pickAddress(['10.0.0.24', '10.0.1.8']),
+check($P::pickAddress(['10.99.11.8', '10.99.10.24']) === $P::pickAddress(['10.99.10.24', '10.99.11.8']),
       'two routable addresses resolve to the same choice whatever the row order');
 
 // --- the criteria matrix ---------------------------------------------
@@ -62,7 +62,7 @@ $server = ['computertypes_id' => 3, 'states_id' => 1, 'entities_id' => 0, 'is_de
 // Review Focus 4: a fresh install has every filter empty. Document what
 // that means rather than pretending otherwise - the brake is the mapping
 // requirement (Task 5) and the button, not this function.
-$r = $P::isEligible($server, '10.0.0.24', $empty);
+$r = $P::isEligible($server, '10.99.10.24', $empty);
 check($r['eligible'] === true, 'with every filter empty, an ordinary Computer is eligible');
 
 $r = $P::isEligible($server, '', $empty);
@@ -70,29 +70,29 @@ check($r['eligible'] === false, 'a Computer with no usable address is never elig
 check(strpos(strtolower($r['reason']), 'address') !== false,
       '...and the reason says so in words the admin can act on');
 
-$r = $P::isEligible(['computertypes_id' => 3, 'states_id' => 1, 'entities_id' => 0, 'is_deleted' => 1], '10.0.0.24', $empty);
+$r = $P::isEligible(['computertypes_id' => 3, 'states_id' => 1, 'entities_id' => 0, 'is_deleted' => 1], '10.99.10.24', $empty);
 check($r['eligible'] === false, 'a Computer in the GLPI trash is not eligible');
 
 $types = ['types' => [3, 4]] + $empty;
-check($P::isEligible($server, '10.0.0.24', $types)['eligible'] === true,  'a listed type passes the type filter');
-check($P::isEligible(['computertypes_id' => 9] + $server, '10.0.0.24', $types)['eligible'] === false,
+check($P::isEligible($server, '10.99.10.24', $types)['eligible'] === true,  'a listed type passes the type filter');
+check($P::isEligible(['computertypes_id' => 9] + $server, '10.99.10.24', $types)['eligible'] === false,
       'an unlisted type is filtered out');
 
 $states = ['states' => [1, 2]] + $empty;
-check($P::isEligible(['states_id' => 7] + $server, '10.0.0.24', $states)['eligible'] === false,
+check($P::isEligible(['states_id' => 7] + $server, '10.99.10.24', $states)['eligible'] === false,
       'an unlisted status is filtered out');
 
 $ents = ['entities' => [5]] + $empty;
-check($P::isEligible(['entities_id' => 5] + $server, '10.0.0.24', $ents)['eligible'] === true,  'a listed entity passes');
-check($P::isEligible(['entities_id' => 6] + $server, '10.0.0.24', $ents)['eligible'] === false, 'an unlisted entity is filtered out');
+check($P::isEligible(['entities_id' => 5] + $server, '10.99.10.24', $ents)['eligible'] === true,  'a listed entity passes');
+check($P::isEligible(['entities_id' => 6] + $server, '10.99.10.24', $ents)['eligible'] === false, 'an unlisted entity is filtered out');
 
-$prefixes = ['ip_prefixes' => ['10.0.0.', '10.0.1.']] + $empty;
-check($P::isEligible($server, '10.0.0.24', $prefixes)['eligible'] === true,  'an address on a listed prefix passes');
+$prefixes = ['ip_prefixes' => ['10.99.10.', '10.99.11.']] + $empty;
+check($P::isEligible($server, '10.99.10.24', $prefixes)['eligible'] === true,  'an address on a listed prefix passes');
 check($P::isEligible($server, '192.168.4.9', $prefixes)['eligible'] === false, 'an address off every listed prefix is filtered out');
 
 // Filters combine with AND: passing one is not passing all.
 $both = ['types' => [3], 'ip_prefixes' => ['192.168.']] + $empty;
-check($P::isEligible($server, '10.0.0.24', $both)['eligible'] === false,
+check($P::isEligible($server, '10.99.10.24', $both)['eligible'] === false,
       'filters are ANDed - the right type on the wrong network is still out');
 
 // --- dispose --------------------------------------------------------

@@ -1043,7 +1043,7 @@ class PluginIntegrasipamanConnection
      * <= 3.10.0 is encrypted here.
      *
      * The owner it picks is a guess, and v3.11.0 proved it can be wrong (it
-     * chose "AD PGN Login", the lowest id under root, where ICT was meant).
+     * chose "AD ORG Login", the lowest id under root, where ICT was meant).
      * It is kept only because an upgrade cannot ask; the connection is
      * shown on the Setup form to be corrected.
      *

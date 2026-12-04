@@ -287,11 +287,11 @@ $db->tables = [
     'glpi_computers' => [['id' => 42, 'name' => 'glpi-name-matching-no-host']],
     'glpi_plugin_jumpserver_assetmap' => [
         ['computers_id' => 42, 'parsed_name' => 'db-prod-01',           'parsed_ip' => '10.0.0.5'],
-        ['computers_id' => 42, 'parsed_name' => 'db-prod-01.example.com', 'parsed_ip' => ''],
+        ['computers_id' => 42, 'parsed_name' => 'db-prod-01.example.org', 'parsed_ip' => ''],
     ],
 ];
 // name and IP both resolve to A1; the FQDN form is a second host, A2.
-$lookup = ['db-prod-01' => 'A1', '10.0.0.5' => 'A1', 'db-prod-01.example.com' => 'A2'];
+$lookup = ['db-prod-01' => 'A1', '10.0.0.5' => 'A1', 'db-prod-01.example.org' => 'A2'];
 $GLOBALS['API_RESPONSES'] = [
     'asset_id=A1' => [['id' => 'R1'], ['id' => 'R2']],
     'asset_id=A2' => [['id' => 'R2'], ['id' => 'R3']],
@@ -325,10 +325,10 @@ $db->tables = [
     'glpi_computers' => [['id' => 42, 'name' => 'glpi-name-matching-no-host']],
     'glpi_plugin_jumpserver_assetmap' => [
         ['computers_id' => 42, 'parsed_name' => 'db-prod-01',           'parsed_ip' => ''],
-        ['computers_id' => 42, 'parsed_name' => 'db-prod-01.example.com', 'parsed_ip' => ''],
+        ['computers_id' => 42, 'parsed_name' => 'db-prod-01.example.org', 'parsed_ip' => ''],
     ],
 ];
-$lookup = ['db-prod-01' => 'A1', 'db-prod-01.example.com' => 'A2'];
+$lookup = ['db-prod-01' => 'A1', 'db-prod-01.example.org' => 'A2'];
 $GLOBALS['API_RESPONSES'] = [
     'asset_id=A1' => [['id' => 'R1'], ['id' => 'R2']],   // this one succeeds
     'asset_id=A2' => null,                               // and this one times out

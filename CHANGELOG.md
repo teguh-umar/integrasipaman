@@ -6,10 +6,152 @@ documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Author: ICT.
+Author: Teguh DHAMAR.
 
 This changelog starts at 4.11.0. For earlier releases, see the release's deploy checklist in the source repository
 (`docs/vX.Y.Z-deploy-checklist.md`) and its git tag.
+
+## [4.16.0] — 2026-12-04
+
+Final of `4.16.0-rc7` (version only), verified in production (GLPI 11.0.13): with the Risk Rules toggle on,
+Setup saves without a firewall block, the lists read back exactly, and Import then Save works. It contains
+everything since 4.15.4, listed under the release candidates below:
+
+- No seeded admin users or production prefixes (4.15.5-rc1).
+- The list pages work on GLPI 11.0.13 again (4.15.6-rc1).
+- A staging class, and ranges from Tools > IP Addressing on Correlation (rc1, rc2).
+- The Risk Rules fallback by IP Addressing range (rc3).
+- Import of command categories from JumpServer command groups (rc4).
+- `reeval.php` opened by GET returns to Setup (rc5).
+- The JumpServer address is posted in three parts (rc6).
+- The Risk Rules lists are posted hex-encoded, so the production firewall does not block Save (rc7). This is a
+  documented exception to CHARTER §5, recorded in the README's security notes.
+## [4.16.0-rc7] — 2026-12-04
+
+### Fixed
+
+- Saving Setup was still blocked by the production firewall (Attack ID 20000008) whenever the connection kept
+  its own rules on the Risk Rules tab. Only then are those lists posted (inherited lists are disabled and not
+  sent), and they hold shell commands: `rm -rf`, `dd if=`, `net user`, `del /f`, and the imported command
+  groups. The user found it by switching the toggle; the Correlation toggle was never blocked.
+- The Risk Rules text boxes are now posted hex-encoded (`<name>__hex`). The raw text never leaves the browser,
+  and the server decodes it back before saving. Only the seven Risk Rules fields are decoded, so the encoding
+  cannot set any other field. A list that arrives broken saves nothing and shows an error. A page restored with
+  Back gets its text boxes back.
+## [4.16.0-rc6] — 2026-12-04
+
+### Fixed
+
+- Saving Setup in production was blocked by the web application firewall ("Web Page Blocked", Attack ID
+  20000008). The form posted the JumpServer address as a full URL (`https://…`) in `jumpserver_url`, which the
+  firewall reads as a remote file inclusion. The address is now typed in three parts: protocol (`https` /
+  `http`), host name or IP address with an optional path, and port. The server rebuilds and checks the URL.
+  - A saved address is pre-filled into the three fields. A pasted `https://host` moves its protocol to the
+    list before Save.
+  - `jumpserver_url` is still accepted from a page rendered before this release.
+  - Same fix as githubrepos 0.1.1-rc2 and dockerinventory #143.
+## [4.16.0-rc5] — 2026-12-03
+
+### Fixed
+
+- Opening `front/reeval.php` without the "Re-evaluate now" button ended on GLPI 11's BadRequest error page
+  (`Html::displayErrorAndDie()` throws `BadRequestHttpException`). This happened on a reload of the result page,
+  a bookmark, or the login redirect after an expired session replaying the URL. It now goes back to Setup with
+  a note, and still runs nothing. Seen on the VM (GLPI 11.0.13).
+## [4.16.0-rc4] — 2026-12-03
+
+### Added
+
+- Setup > Risk Rules > Command categories has an "Import from JumpServer command groups" button. It reads the
+  connection's ACL command groups (`/api/v1/acls/command-groups/`) and adds one line per group,
+  `Name: command1, command2`, below the existing lines.
+  - Nothing is stored until the form is saved. The list on the Setup page stays the only source the evaluator
+    reads, and nothing syncs in the background.
+  - These are skipped and reported: regex groups (categories match plain text), groups with no command, and names
+    already in the list (case ignored). A command that holds a comma is left out and counted. A colon in a name
+    becomes " -", and names are cut to 32 characters.
+  - The button appears only for a saved connection, to someone with the config update right. The endpoint
+    serves only connections in the admin's entities.
+## [4.16.0-rc3] — 2026-12-03
+
+### Added
+
+- Setup > Risk Rules: three fallback pickers by Tools > IP Addressing range (production, staging, development),
+  separate from the Correlation pickers (user's choice). They are tested against the IP in the asset's JumpServer
+  name, like the prefixes, in every match mode. An asset the Correlation ranges miss (for example a Computer found
+  by name whose GLPI IP is elsewhere) can still be classified this way.
+  - Order: GLPI production evidence, then the production prefixes and production fallback ranges, then the
+    Correlation staging and development ranges, then the staging fallback range, then the development prefixes
+    and development fallback ranges, then the STG/STAG name.
+  - Staging and development score LOW, as before.
+
+### Changed
+
+- With IP Addressing active, an empty fallback prefix box is hidden. A box that still holds prefixes stays visible
+  and keeps working until it is cleared.
+- Picking no range leaves the rules hash unchanged, so the upgrade re-evaluates nothing. Picking a range, or
+  editing a picked range in IP Addressing, re-evaluates the history.
+## [4.16.0-rc2] — 2026-12-03
+
+### Changed
+
+- Setup > Correlation shows one production picker. With the IP Addressing plugin active, "Production
+  networks (core IPNetwork)" is hidden. "Production IP ranges (Tools > IP Addressing)" replaces it. It stays
+  visible while it still holds networks, so they can be cleared, and when IP Addressing is not active.
+  Saved networks keep working.
+## [4.16.0-rc1] — 2026-12-03
+
+### Added
+
+- Staging and development IP ranges from **Tools > IP Addressing**. Setup > Asset correlation now has
+  three range pickers (production, staging, development). Each lists the ranges by name with their
+  begin and end address, so the classification follows the names kept in GLPI instead of typed
+  prefixes. Per connection, like the production ranges.
+- A fourth asset class, **staging**. A high-risk command on a staging asset is LOW, note
+  "Aset Staging". The asset mapping form offers it as a manual choice.
+
+### Changed
+
+- Order in which an asset is classified: production (IP network, production range, then production
+  prefix), staging range, development range, development prefix, then the STG/STAG name. Production
+  evidence always wins; a range picked for two classes counts as the higher one.
+- An asset named with STG/STAG and no other evidence is now "staging" (was "development"). Both score
+  LOW, so no risk priority changes.
+
+### Upgrade
+
+- No schema change (sset_class is VARCHAR(20)). Includes 4.15.6-rc1. Run in/console cache:clear,
+  pick the staging and development ranges in Setup, then run the correlation (or wait for the cron) so
+  existing assets are classified again. With no staging or development range picked, results are the
+  same as 4.15.6 except STG/STAG names, which now show "staging".
+## [4.15.6-rc1] — 2026-12-03
+
+### Fixed
+
+- GLPI 11.0.13: every list page (User access by user and by group, Log Session, the asset, user, node
+  and platform mappings) failed with "DbUtils::getClassForItemtype(): Argument #1 ($itemtype) must be
+  of type string, null given". These itemtypes keep their `glpi_plugin_jumpserver_*` tables, and
+  11.0.13 no longer maps such a table back to its class by itself. The plugin now registers the
+  mapping when it starts. Works on 11.0.5 as before.
+
+### Upgrade
+
+- No schema change. Includes the 4.15.5-rc1 changes. Run `bin/console cache:clear` after the upgrade.
+
+## [4.15.5-rc1] — 2026-11-23
+
+### Changed
+
+- No seeded defaults with real data: the fallback admin-user list and the production IP prefixes now start
+  empty on a new install. Each site enters its own values in the risk settings (per connection or the
+  saved default). An existing install keeps the values already saved in its configuration.
+- Plugin author shown in GLPI: Teguh DHAMAR.
+- Repository governance files (CHARTER, AGENTS, CITATION, NOTICE, SECURITY, LICENSE); docs, comments
+  and test data use invented names and addresses only.
+
+### Upgrade
+
+- No schema change. Log out and in again after the upgrade.
 
 ## [4.15.4] — 2026-11-16
 

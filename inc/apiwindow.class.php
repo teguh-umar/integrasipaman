@@ -33,7 +33,7 @@
  * observing an actual decrease. On ascending or unordered data it never stops
  * early and the pull degrades to "slow but correct".
  *
- * PROBE RESULT (live, paman.example.com, 2026-09-22) - the guesses above are now
+ * PROBE RESULT (live, paman.example.org, 2026-09-22) - the guesses above are now
  * measured, and both answers matter:
  *
  *   - `order` IS honoured on all three pulled endpoints, so step 2 really does

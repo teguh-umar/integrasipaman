@@ -259,7 +259,7 @@ check(str_contains($html, '>srv40('), 'out-of-range card page clamps to the last
 // --- EVALUASI_HIGHRISK search box -------------------------------------
 $db = new FakeDB(); $GLOBALS['DB'] = $db;
 $db->canned = [[['cnt' => 3]], []];
-$R::report('evaluasi_highrisk', $period, ['paginate' => true, 'q' => 'sysadmin']);
+$R::report('evaluasi_highrisk', $period, ['paginate' => true, 'q' => 'ilvi']);
 // Inspect the WHERE, not the whole spec: 'catatan' and 'command' appear in
 // every SELECT, so a substring check over the full query proves nothing.
 $countQ = j($db->seen[0]['WHERE'] ?? []);
@@ -268,11 +268,11 @@ $dataQ  = j($db->seen[1]['WHERE'] ?? []);
 foreach (['jms_user', 'asset', 'asset_ip', 'priority'] as $col) {
     check(str_contains($dataQ, $col), "search looks in $col");
 }
-check(str_contains($dataQ, 'sysadmin') && str_contains($dataQ, 'LIKE'),
+check(str_contains($dataQ, 'ilvi') && str_contains($dataQ, 'LIKE'),
       'search is a LIKE on the term');
 check(!str_contains($dataQ, 'command') && !str_contains($dataQ, 'catatan'),
       'the WHERE does NOT search Command or Catatan - "HIGH" would match half the notes');
-check(str_contains($countQ, 'sysadmin'),
+check(str_contains($countQ, 'ilvi'),
       'the COUNT uses the same filter as the page - otherwise the pager disagrees with the rows');
 
 // no term -> no LIKE at all
@@ -300,11 +300,11 @@ $db->canned = [
     [['cnt' => 0]], [],
 ];
 ob_start();
-$R::renderReportTab(['month' => '2026-02', 'rtab' => 'evaluasi_highrisk', 'hr_q' => 'sysadmin']);
+$R::renderReportTab(['month' => '2026-02', 'rtab' => 'evaluasi_highrisk', 'hr_q' => 'ilvi']);
 $html = ob_get_clean();
 
 check(str_contains($html, 'name="hr_q"'), 'the search box is rendered');
-check(str_contains($html, 'value="sysadmin"'), 'the search box keeps the current term');
+check(str_contains($html, 'value="ilvi"'), 'the search box keeps the current term');
 check(!str_contains($html, 'name="hr_page"'),
       'the search form carries no page - a new search starts at page 1');
 check(str_contains($html, 'name="month"') && substr_count($html, 'name="month"') >= 2,
@@ -313,7 +313,7 @@ check(str_contains($html, 'integrasipaman-col-toggle') && substr_count($html, 'i
       'the column picker offers every column');
 check(str_contains($html, 'id="integrasipaman-highrisk-table"'),
       'the table carries the id the column script looks for');
-check(str_contains($html, '&q=sysadmin') || str_contains($html, '&amp;q=sysadmin'),
+check(str_contains($html, '&q=ilvi') || str_contains($html, '&amp;q=ilvi'),
       'export links carry the search term');
 check(!str_contains($html, 'hidden_cols') && !str_contains($html, 'hr_hide'),
       'hiding columns is not a server-side concern - it never reaches the export links');

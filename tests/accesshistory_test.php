@@ -87,10 +87,10 @@ $A = 'PluginIntegrasipamanAccessHistory';
 $db = new FakeDB(); $GLOBALS['DB'] = $db;
 $db->canned = [[
     ['asset' => 'db-prod-01(10.0.0.5)'],
-    ['asset' => 'db-prod-01.example.com(10.0.0.5)'],
+    ['asset' => 'db-prod-01.example.org(10.0.0.5)'],
 ]];
 $assets = $A::assetStringsFor(42);
-check($assets === ['db-prod-01(10.0.0.5)', 'db-prod-01.example.com(10.0.0.5)'],
+check($assets === ['db-prod-01(10.0.0.5)', 'db-prod-01.example.org(10.0.0.5)'],
       'assetStringsFor() returns EVERY asset string mapped to the Computer');
 check(str_contains(j($db->seen[0]), 'assetmap'), 'the lookup reads the assetmap table');
 check(str_contains(j($db->seen[0]), '42'), 'the lookup is scoped to the requested computers_id');
@@ -166,7 +166,7 @@ check(str_contains($html, 'not mapped') || str_contains(strtolower($html), 'mapp
 $db = new FakeDB(); $GLOBALS['DB'] = $db;
 $db->canned = [[]];   // assetStringsFor: no assetmap row, and nothing after it
 PluginIntegrasipamanEntitlement::$rows = [[
-    'display'  => 'Sample User 34(sample.user34-e)', 'type' => 'user',
+    'display'  => 'Admin User 08(admin.user08)', 'type' => 'user',
     'via'      => 'DBA standing access', 'accounts' => '@ALL',
     'actions'  => 'Connect (All Protocols)', 'valid' => true,
     'date_expired' => null,
@@ -179,7 +179,7 @@ $A::displayTabContentForItem(new Computer(46));
 $html = ob_get_clean();
 check(str_contains($html, 'integrasipaman-acc-entitlement'),
       'a Computer with no assetmap row still renders the entitlement pane');
-check(str_contains($html, 'Sample User 34(sample.user34-e)'),
+check(str_contains($html, 'Admin User 08(admin.user08)'),
       'and the entitlement rows themselves are on the page');
 // The history explanation must survive - it is still true, and dropping it
 // would leave an empty Sessions pane reading as "nobody ever connected".

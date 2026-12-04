@@ -62,15 +62,15 @@ class PluginIntegrasipamanDashboard extends CommonGLPI
      * This list is deliberately an explicit allow-list of types rather than
      * a pattern over the display string. The bug this constant exists to fix
      * was caused by trusting the string: a UserSession renders as
-     * "Name(login)(10.0.242.126)", which is indistinguishable by shape from
-     * an asset's "VM-APP-07(10.0.0.160)".
+     * "Name(login)(10.99.242.126)", which is indistinguishable by shape from
+     * an asset's "VM-SERVER-30(10.99.10.160)".
      *
      * Two near misses are left out on purpose, both verified against live
      * data (probe_resource_shape.php, 2026-10-22):
      *   Asset Authorization  an authorization RULE, often named after the
-     *                        server it covers ("SVR-Database One").
-     *   Account              an account ON an asset ("developers(VM-DEV2-
-     *                        SAMPLE)"). The asset is in the parens, but
+     *                        server it covers ("SVR-Database ORG").
+     *   Account              an account ON an asset ("developers(VM-SERVER-13
+     *                        HOLISTIC)"). The asset is in the parens, but
      *                        digging it out is the same string-guessing.
      *
      * Matched against the label JumpServer sends. If a future version or a
@@ -541,8 +541,8 @@ CSS;
 
         // "user@asset" only where there IS an asset. Until v4.5.2 this read
         // asset_name unconditionally, so a UserSession row - 863 of 1293 on
-        // this instance - rendered as "Sample User 29(...)@Sample User 29(...)
-        // (10.0.242.126)": the same person on both sides of an "@" that
+        // this instance - rendered as "Sample User 12(...)@Sample User 12(...)
+        // (10.99.242.126)": the same person on both sides of an "@" that
         // claims a connection to a machine. The card has no room for a type
         // column, so a non-asset resource is simply left off; the full
         // picture is on front/export.php, which shows type and resource
@@ -590,7 +590,7 @@ CSS;
      * report none rather than being given a wrong one.
      *
      * For rows that ARE an asset the value already reads "name(IP)" -
-     * "VM-APP-07(10.0.0.160)" - so nothing is reformatted here.
+     * "VM-SERVER-30(10.99.10.160)" - so nothing is reformatted here.
      *
      * @param array<string, mixed> $row A row as fetchRows() returns it; must
      *                                  include `message` for the type to be

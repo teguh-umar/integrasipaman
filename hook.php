@@ -1686,35 +1686,53 @@ function plugin_integrasipaman_uninstall(): bool
 
     PluginIntegrasipamanProfile::dropRights();
 
-    CronTask::Unregister('PluginIntegrasipamanCron');
-    CronTask::Unregister('PluginIntegrasipamanTerminalPull');
-    CronTask::Unregister('PluginIntegrasipamanRiskEval');
+    // 4.16.1: uninstall removes everything the plugin owns (CHARTER §7: tables,
+    // rights, crons, display preferences and configuration). Until 4.16.0 the
+    // audit tables were kept, so a reinstall would not lose history JumpServer
+    // had already rotated out; the owner chose the CHARTER (2026-12-04). Pulled
+    // history is gone after an uninstall: back up the tables first to keep it.
 
-    Config::deleteConfigurationValues(
-        PluginIntegrasipamanConfig::CONFIG_CONTEXT,
-        array_keys(PluginIntegrasipamanConfig::CONFIG_DEFAULTS)
-    );
+    // Automatic actions. CronTask::Unregister() takes the plugin NAME and
+    // matches itemtype LIKE 'Plugin<name>%' (case-insensitive collation), so
+    // this covers all four cron classes. Core's Plugin::uninstall() makes the
+    // same call (GLPI 11.0.13, checked on staging); it is repeated here so the
+    // hook is complete on its own. Before 4.16.1 this passed class names,
+    // which matched nothing, and core did the work.
+    CronTask::Unregister('integrasipaman');
 
-    // The connection holds credentials, so it does not outlive the plugin.
-    // Any connection key still in glpi_configs goes with $DB: Config's
-    // purge logs what it deletes.
-    include_once(__DIR__ . '/inc/connection.class.php');
-    PluginIntegrasipamanConnection::purgeLegacyConfig();
-    $DB->doQuery('DROP TABLE IF EXISTS `' . PluginIntegrasipamanConnection::TABLE . '`');
+    // Configuration: both of the plugin's own contexts whole (the settings, and
+    // the secured context of pre-4.0 connection secrets), so keys of earlier
+    // versions go too. Deleted directly, so no secret value is logged.
+    $DB->delete('glpi_configs', ['context' => [PluginIntegrasipamanConfig::CONFIG_CONTEXT, 'plugin:integrasipaman']]);
 
-    // The event & derived tables (glpi_plugin_jumpserver_logs,
-    // glpi_plugin_jumpserver_commands, glpi_plugin_jumpserver_sessions,
-    // glpi_plugin_jumpserver_command_eval, glpi_plugin_jumpserver_assetmap,
-    // glpi_plugin_jumpserver_usermap, and the v4.11.0 jmsusers, ruleassets, accessusers, accessgroups) are
-    // deliberately NOT dropped on uninstall. Their rows are pulled from
-    // JumpServer's audit API and JumpServer rotates its own audit history
-    // out over time, so a drop-and-reinstall would permanently lose every
-    // event older than whatever JumpServer still retains at re-pull time.
-    // Keeping the tables means a reinstall's first cron run (which requests
-    // full history - see PluginIntegrasipamanCron::computeStartDate()) only
-    // back-fills the gap, with source_id/jms_id dedup skipping everything
-    // already stored. A real purge is a manual DROP TABLE, which is not
-    // this hook's job.
+    // Display preferences (list columns) of the plugin's own itemtypes.
+    $DB->delete('glpi_displaypreferences', ['itemtype' => ['LIKE', 'PluginIntegrasipaman%']]);
+
+    // Every table, the connections (credentials) included.
+    $tables = [
+        'glpi_plugin_jumpserver_accessgroups',
+        'glpi_plugin_jumpserver_accessusers',
+        'glpi_plugin_jumpserver_assetmap',
+        'glpi_plugin_jumpserver_assetperms',
+        'glpi_plugin_jumpserver_command_eval',
+        'glpi_plugin_jumpserver_commands',
+        'glpi_plugin_jumpserver_connections',
+        'glpi_plugin_jumpserver_groupmembers',
+        'glpi_plugin_jumpserver_hosts',
+        'glpi_plugin_jumpserver_jmsusers',
+        'glpi_plugin_jumpserver_logs',
+        'glpi_plugin_jumpserver_nodemap',
+        'glpi_plugin_jumpserver_permrules',
+        'glpi_plugin_jumpserver_platformmap',
+        'glpi_plugin_jumpserver_provisioning',
+        'glpi_plugin_jumpserver_ruleassets',
+        'glpi_plugin_jumpserver_sessions',
+        'glpi_plugin_jumpserver_usergroups',
+        'glpi_plugin_jumpserver_usermap',
+    ];
+    foreach ($tables as $table) {
+        $DB->doQuery('DROP TABLE IF EXISTS `' . $table . '`');
+    }
 
     return true;
 }

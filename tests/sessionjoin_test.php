@@ -13,7 +13,7 @@
 // What is pinned here, each of which is a way to get this wrong again:
 //   - the joiner is `joiner.name`, NOT `created_by`: on these records
 //     created_by is the terminal component that wrote the row, a machine
-//     name like "[KoKo]-VM-HQ-PAMAN-jms_koko-kB";
+//     name like "[KoKo]-example-bastion-jms_koko-kB";
 //   - a refused join is still a join record, and must be imported, not
 //     dropped - a refusal is the interesting audit event;
 //   - the row's date_creation is the moment of the JOIN, converted out of
@@ -66,14 +66,14 @@ $entry = [
     'date_joined'       => '2026/10/16 23:35:45 +0800',
     'date_left'         => '2026/10/16 23:52:10 +0800',
     'date_created'      => '2026/10/16 23:35:45 +0800',
-    'created_by'        => '[KoKo]-VM-HQ-PAMAN-jms_koko-kB',
+    'created_by'        => '[KoKo]-example-bastion-jms_koko-kB',
 ];
 
 $row = JoinMapperHost::mapSessionJoinEntry($entry);
 
 check($row['event_type'] === 'session_join', 'the row is typed session_join');
 check($row['username'] === 'Sample User 03', 'the person is the joiner, not the terminal in created_by');
-check($row['username'] !== '[KoKo]-VM-HQ-PAMAN-jms_koko-kB', 'the machine name never lands in username');
+check($row['username'] !== '[KoKo]-example-bastion-jms_koko-kB', 'the machine name never lands in username');
 check($row['ip_address'] === '10.99.2.41', 'the address the joiner came from is kept');
 check($row['status'] === 'success', 'a successful join reads success');
 check($row['source_id'] === $entry['id'], 'the JumpServer id is the dedup key');

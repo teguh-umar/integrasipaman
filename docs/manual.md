@@ -519,7 +519,7 @@ Plugin tidak menulis ke tabel plugin lain.
 > `SELECT p.id, p.name FROM glpi_profilerights pr JOIN glpi_profiles p ON p.id = pr.profiles_id WHERE pr.name = 'config' AND (pr.rights & 2);`
 > Setelah upgrade, profil-profil itu harus muncul dengan Read + Update tercentang di tab **JumpServer Integration**. Installer menulis ke `glpi_profilerights`, jadi ambil backup DB dulu.
 
-> **Jangan Uninstall untuk upgrade.** Uninstall tidak menghapus tabel data, tetapi **menghapus seluruh nilai konfigurasi** (termasuk Access Key dan password DB PBI) dan mendaftarkan ulang cron. Setelah reinstall, run pertama menarik ulang seluruh riwayat dan dedup melewati data yang sudah ada.
+> **Jangan Uninstall untuk upgrade.** Sejak 4.16.1, Uninstall **menghapus semua tabel data** plugin, seluruh nilai konfigurasi (termasuk Access Key dan password DB PBI), hak akses, automatic action dan pilihan kolom daftar. Riwayat yang sudah dibuang JumpServer tidak bisa ditarik ulang, jadi backup tabel `glpi_plugin_jumpserver_*` lebih dulu bila riwayat harus disimpan. Untuk upgrade cukup `plugin:install --force` seperti di atas.
 
 ### 8.4 Tarikan berat lewat CLI
 
@@ -584,4 +584,4 @@ Batas waktu request web ~490 detik. Backfill besar, run pertama `pull_terminal_a
 - Isi output command tidak disimpan; teks command panjang dapat dipotong. Kategori risiko ditentukan kode, sementara keyword, fallback admin, dan prefix produksi dapat dikonfigurasi.
 - Grup admin tidak mewarisi sub-grup. Data entitlement untuk grup menampilkan jumlah anggota, bukan rincian akses per anggota pada tab aset.
 - Backfill lewat web dibatasi waktu request. Untuk tarikan besar atau evaluasi ulang banyak baris, gunakan cron CLI sesuai §8.4.
-- Integrasi otomatis command HIGH menjadi `Finding` di Risk Register belum tersedia. Uninstall menghapus konfigurasi plugin, sementara tabel data tetap dipertahankan.
+- Integrasi otomatis command HIGH menjadi `Finding` di Risk Register belum tersedia. Sejak 4.16.1, Uninstall menghapus konfigurasi plugin beserta semua tabel datanya.

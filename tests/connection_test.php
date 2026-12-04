@@ -528,8 +528,8 @@ check($at('ADD COLUMN `$connection_fk`') < $at('PluginIntegrasipamanConnection::
       'in that order: columns, then the migration that stamps them, then the config seeding');
 check(preg_match('/fieldExists\(\$stamped, \$connection_fk, false\)/', $hook) === 1,
       'the column check bypasses the per-request SHOW COLUMNS cache');
-check(preg_match('/function plugin_integrasipaman_uninstall.*purgeLegacyConfig\(\).*DROP TABLE IF EXISTS/s', $hook) === 1,
-      'uninstall removes the credentials');
+check(preg_match("/function plugin_integrasipaman_uninstall.*'plugin:integrasipaman'.*'glpi_plugin_jumpserver_connections'.*DROP TABLE IF EXISTS/s", $hook) === 1,
+      'uninstall removes the credentials (secured context and the connections table)');
 
 preg_match('/public const CONFIG_DEFAULTS = \[(.*?)\n    \];/s', $config, $m);
 $leftover = array_filter(array_merge(array_keys($C::LEGACY_KEYS), array_keys($C::LEGACY_SECRETS)),

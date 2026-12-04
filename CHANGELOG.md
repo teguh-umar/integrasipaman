@@ -11,6 +11,43 @@ Author: Teguh DHAMAR.
 This changelog starts at 4.11.0. For earlier releases, see the release's deploy checklist in the source repository
 (`docs/vX.Y.Z-deploy-checklist.md`) and its git tag.
 
+## [4.16.1] — 2026-12-04
+
+Final of `4.16.1-rc2` (version only), verified on staging (GLPI 11.0.13, PHP 8.4, MySQL 8.0) with an uninstall
+and reinstall: after uninstall no plugin table, automatic action, display preference, configuration row or
+right is left; after reinstall everything is back and 49 pages load without a problem. It contains:
+
+- Uninstall removes everything the plugin owns, as CHARTER §7 requires (rc1). **Back up the
+  `glpi_plugin_jumpserver_*` tables before an uninstall to keep the pulled history.**
+- Automatic actions are unregistered by plugin name (rc2).
+- A real host name in a comment and two tests is replaced by a fictitious one (rc2).
+## [4.16.1-rc2] — 2026-12-04
+
+### Fixed
+
+- Correction to rc1: uninstall did **not** leave the automatic actions behind. GLPI core's `Plugin::uninstall()`
+  already calls `CronTask::Unregister('integrasipaman')`, which matches every `PluginIntegrasipaman*` cron
+  class (checked against GLPI 11.0.13 and on staging). The plugin's own calls passed class names and matched
+  nothing, but core cleaned up anyway. rc1's direct delete is replaced by the same core call with the plugin
+  name, so the hook is complete on its own.
+- A real JumpServer host name in a code comment and two tests is replaced by a fictitious one.
+## [4.16.1-rc1] — 2026-12-04
+
+### Changed
+
+- Uninstall now removes everything the plugin owns, as CHARTER §7 requires: all 19 tables, the rights, the
+  automatic actions with their logs, the list column preferences and both configuration contexts. Until 4.16.0
+  it kept 18 tables of pulled history (only the connections, which hold credentials, were dropped), so that
+  a reinstall would not lose history JumpServer had already rotated out. The owner chose the CHARTER
+  (2026-12-04). **Back up the `glpi_plugin_jumpserver_*` tables before an uninstall to keep that history.**
+
+### Fixed
+
+- Uninstall left the automatic actions in place. `CronTask::Unregister()` matches by plugin name, and it was
+  given class names, so it matched nothing; the weekly `entitlement_pull` was not even listed. They are now
+  deleted by itemtype, with their logs.
+- Uninstall left the list column preferences of the plugin's lists (User access, Session) in
+  `glpi_displaypreferences`.
 ## [4.16.0] — 2026-12-04
 
 Final of `4.16.0-rc7` (version only), verified in production (GLPI 11.0.13): with the Risk Rules toggle on,

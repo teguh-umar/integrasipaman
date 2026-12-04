@@ -77,7 +77,7 @@ namespace {
         'is_finished'    => 1,
         'date_start'     => '2026-09-30 20:43:21',
         'date_end'       => '2026-09-30 21:28:08',
-        'terminal_name'  => '[KoKo]-VM-HQ-PAMAN',
+        'terminal_name'  => '[KoKo]-example-bastion',
     ];
 
     // --- duration: seconds in the column, H:MM:SS on the page ------------------------

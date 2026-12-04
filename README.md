@@ -5,7 +5,7 @@ A [GLPI](https://glpi-project.org/) 11 plugin that connects GLPI to one or more
 REST API, pulls audit data on a schedule, and adds risk evaluation, correlation to GLPI assets
 and users, access reporting and human-gated asset provisioning on top of it.
 
-Current version: **4.16.0**. Changes are listed in `CHANGELOG.md` (from 4.11.0). The user manual,
+Current version: **4.16.1**. Changes are listed in `CHANGELOG.md` (from 4.11.0). The user manual,
 in Indonesian and documenting 4.15.0, ships as `docs/manual.md` and opens inside GLPI from the
 plugin's **Manual** menu entry (4.15.0).
 
@@ -160,7 +160,7 @@ exit status rather than grepping the output — a fatal error prints no `FAIL`.
 
 `glpi_plugin_jumpserver_accessgroups`, `glpi_plugin_jumpserver_accessusers`, `glpi_plugin_jumpserver_assetmap`, `glpi_plugin_jumpserver_assetperms`, `glpi_plugin_jumpserver_command_eval`, `glpi_plugin_jumpserver_commands`, `glpi_plugin_jumpserver_connections`, `glpi_plugin_jumpserver_groupmembers`, `glpi_plugin_jumpserver_hosts`, `glpi_plugin_jumpserver_jmsusers`, `glpi_plugin_jumpserver_logs`, `glpi_plugin_jumpserver_nodemap`, `glpi_plugin_jumpserver_permrules`, `glpi_plugin_jumpserver_platformmap`, `glpi_plugin_jumpserver_provisioning`, `glpi_plugin_jumpserver_ruleassets`, `glpi_plugin_jumpserver_sessions`, `glpi_plugin_jumpserver_usergroups`, `glpi_plugin_jumpserver_usermap`.
 
-Uninstall removes these tables, with the plugin's rights, automatic actions and settings.
+Uninstall removes all these tables, with the plugin's rights, automatic actions, list column preferences and settings (from 4.16.1; before that, every table except the connections was kept). The pulled history goes with them, and JumpServer cannot give back what it has already rotated out: back the tables up first to keep it.
 
 ## Security
 

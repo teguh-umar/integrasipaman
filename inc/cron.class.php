@@ -768,7 +768,7 @@ class PluginIntegrasipamanCron extends CommonDBTM
      *
      *   username  is the JOINER, not `created_by`. On these entries
      *             `created_by` is the terminal component that wrote the
-     *             record (e.g. "[KoKo]-VM-HQ-PAMAN-jms_koko-kB"), which is
+     *             record (e.g. "[KoKo]-example-bastion-jms_koko-kB"), which is
      *             machinery, not a person. The person is `joiner.name`.
      *   status    'failed' covers a refused join as well as a failed one.
      *             `reason` says which, and it stays readable in the stored

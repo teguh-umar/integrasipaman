@@ -41,6 +41,10 @@ rules:
   - pattern: htmlescape(...)
   - pattern: \htmlescape(...)
   - pattern: Html::cleanInputText(...)
+  # Html::hidden() escapes name and value itself (Html::formatAttribute -> htmlescape, GLPI 11.0.13)
+  - pattern: Html::hidden(...)
+  # JSON is safe in any context only with JSON_HEX_TAG (no raw < or >); plain json_encode stays tainted
+  - pattern: json_encode($X, <... JSON_HEX_TAG ...>)
   # Numeric casts: the result cannot carry markup
   - pattern: (int) $X
   - pattern: (float) $X

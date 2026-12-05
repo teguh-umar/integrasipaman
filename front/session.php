@@ -424,7 +424,7 @@ foreach ($shares as $share) {
         $S::STATUS_EXPIRED  => 'bg-secondary-lt',
         $S::STATUS_INACTIVE => 'bg-red-lt',
     ][$share['status']] ?? 'bg-secondary-lt';
-    echo '<td><span class="badge ' . $badge . '">' . htmlescape($status_label[$share['status']] ?? $share['status']) . '</span></td>';
+    echo '<td><span class="badge ' . htmlescape($badge) . '">' . htmlescape($status_label[$share['status']] ?? $share['status']) . '</span></td>';
 
     echo '</tr>';
 }

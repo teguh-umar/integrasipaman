@@ -11,6 +11,29 @@ Author: Teguh DHAMAR.
 This changelog starts at 4.11.0. For earlier releases, see the release's deploy checklist in the source repository
 (`docs/vX.Y.Z-deploy-checklist.md`) and its git tag.
 
+## [4.16.2] — 2026-12-06
+
+Final of `4.16.2-rc1` (version only), verified on staging (GLPI 11.0.13): upgrade from 4.16.1 with seeded tables,
+49 pages load without a problem and no new PHP error; uninstall leaves no plugin table, automatic action or right,
+and reinstall brings them back. No change on screen. It contains:
+
+- `front/commandgroups.php` encodes its JSON replies with `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS |
+  JSON_HEX_QUOT`, and `front/session.php` escapes the sharing status badge class (rc1, found by the suite CI).
+
+## [4.16.2-rc1] — 2026-12-05
+
+Found by the new suite CI (GitHub Actions on the mirror, Semgrep job). No change on screen or in behaviour.
+
+### Security
+
+- `front/commandgroups.php` (the "Import from JumpServer" endpoint on Setup > Risk Rules) encodes its JSON replies
+  with `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT`, so they hold no raw `<`, `>`, `&` or quotes.
+  The reply was already sent as `application/json` and was not exploitable; this is defence in depth, as the
+  lines come from JumpServer command groups and the request's `names` parameter. The browser's JSON parser reads
+  the same values.
+- `front/session.php`, Sharing tab: the status badge's CSS class is escaped with `htmlescape()`. It only ever
+  comes from a fixed list of three classes; the escaping costs nothing and lets the scanner see it.
+- Test guards for both (`commandgroups_test.php`, `sessionsharing_test.php`).
 ## [4.16.1] — 2026-12-04
 
 Final of `4.16.1-rc2` (version only), verified on staging (GLPI 11.0.13, PHP 8.4, MySQL 8.0) with an uninstall

@@ -64,6 +64,10 @@ check(str_contains($front, 'PluginIntegrasipamanConnection::visible(true)[(int) 
       'the endpoint only serves a connection the admin may see (entity-checked)');
 check(!preg_match('/Config::setConfigurationValues|saveRules|->update\(|->add\(/', $front),
       'the endpoint stores nothing: the operator saves the form');
+// 4.16.2: every reply is encoded with JSON_HEX_* (no raw < > & ' " in the JSON), written out in the call.
+preg_match_all('/echo json_encode\(.*?\);/s', $front, $_enc);
+check(count($_enc[0]) === 3 && count(array_filter($_enc[0], fn($e) => str_contains($e, 'JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT'))) === 3,
+      'all three JSON replies use JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT');
 check(str_contains($config, "\$key === 'jumpserver_command_categories' && \$connection !== null && \$canedit"),
       'the button is shown only for a saved connection, to someone who may edit');
 check(str_contains($config, "box.value.replace(/[\\r\\n]+\$/, '')"),

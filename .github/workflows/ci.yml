@@ -23,9 +23,10 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, master, dev]
+  # Semua PR, apa pun branch tujuannya: beberapa repo suite memakai default branch lain
+  # (master, main-nms, feat/...). Jadwal mingguan tetap berjalan di default branch.
   pull_request:
-    branches: [main, dev]
   workflow_dispatch:
   # Jaring pengaman mingguan: menangkap regresi dari image GLPI/MariaDB baru tanpa push.
   # Mingguan (bukan harian) untuk menghemat menit Actions repo private.

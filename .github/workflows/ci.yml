@@ -207,7 +207,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (SHA pinned)
       - name: Semgrep (p/php + p/secrets, blocking pada ERROR)
         run: |
-          set -- --config p/php --config p/secrets
+          # Upstream echoed-request tidak mengenal htmlescape() GLPI; diganti salinan suite yang identik
+          # kecuali daftar sanitizer (.github/semgrep/glpi-echoed-request.yml). Rule lain tidak berubah.
+          set -- --config p/php --config p/secrets --config .github/semgrep/ \
+                 --exclude-rule php.lang.security.injection.echoed-request.echoed-request
           if [ -d .semgrep ]; then set -- "$@" --config .semgrep/; fi
           semgrep scan "$@" \
             --severity ERROR --error --metrics=off \

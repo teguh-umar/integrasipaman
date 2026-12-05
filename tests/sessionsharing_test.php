@@ -162,6 +162,9 @@ preg_match('/^Html::header\(/m', $page, $_h, PREG_OFFSET_CAPTURE);
 check(preg_match('/if \(\$tab === \'sharing\' && \(\$_GET\[\'format\'\] \?\? \'\'\) === \'csv\'\) \{.*?exit;/s', $page) === 1
       && $_h !== [] && strpos($page, "=== 'csv'") < $_h[0][1], 'the CSV is sent before any HTML, from the same list');
 check(str_contains($page, 'PluginIntegrasipamanExporter::sendCsv('), 'through the exporter that neutralises spreadsheet formulas');
+// 4.16.2: the status badge's CSS class is escaped too (it comes from a fixed map, but the suite CI's Semgrep
+// rule cannot see that; escaping costs nothing).
+check(str_contains($page, "'<td><span class=\"badge ' . htmlescape(\$badge) . '\">'"), 'the status badge class is escaped');
 // v4.6.0: one option, 'session', covering both of the page's in-page tabs.
 check(preg_match("/Menu::SECTOR,\s*'integrasipaman',\s*'session'\s*\);\s*\\\\GlpiPlugin\\\\Pgnsuite\\\\Menu::renderSubNav\('integrasipaman', 'session'\);/", $page) === 1,
       'it is in the shared sector under the Session option');

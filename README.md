@@ -5,7 +5,7 @@ A [GLPI](https://glpi-project.org/) 11 plugin that connects GLPI to one or more
 REST API, pulls audit data on a schedule, and adds risk evaluation, correlation to GLPI assets
 and users, access reporting and human-gated asset provisioning on top of it.
 
-Current version: **4.16.1**. Changes are listed in `CHANGELOG.md` (from 4.11.0). The user manual,
+Current version: **4.16.2**. Changes are listed in `CHANGELOG.md` (from 4.11.0). The user manual,
 in Indonesian and documenting 4.15.0, ships as `docs/manual.md` and opens inside GLPI from the
 plugin's **Manual** menu entry (4.15.0).
 

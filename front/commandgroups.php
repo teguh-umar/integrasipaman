@@ -26,10 +26,14 @@ include_once(__DIR__ . '/../inc/serverlabel.class.php');
 
 header('Content-Type: application/json; charset=UTF-8');
 
+// 4.16.2: JSON_HEX_* so the reply holds no raw < > & ' ", even if a browser ever read it as HTML
+// (defence in depth; flagged by the suite CI's Semgrep echoed-request rule). JSON parsers are unaffected.
+// The flags are written out in each call so a scanner can see them.
+
 $connection = PluginIntegrasipamanConnection::visible(true)[(int) ($_GET['connection_id'] ?? 0)] ?? null;
 if ($connection === null) {
     http_response_code(403);
-    echo json_encode(['ok' => false, 'message' => __('That connection does not exist, or belongs to an entity you are not working in.', 'integrasipaman')]);
+    echo json_encode(['ok' => false, 'message' => __('That connection does not exist, or belongs to an entity you are not working in.', 'integrasipaman')], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     exit;
 }
 
@@ -40,7 +44,7 @@ $existing = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/
 $groups = PluginIntegrasipamanCommandGroups::fetch($connection);
 if ($groups === null) {
     $message = PluginIntegrasipamanServerLabel::in(__('The command groups could not be read from {server}. Check the connection, and that its access key may read ACL command groups.', 'integrasipaman'));
-    echo json_encode(['ok' => false, 'message' => $message]);
+    echo json_encode(['ok' => false, 'message' => $message], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     exit;
 }
 
@@ -65,4 +69,4 @@ echo json_encode([
     'ok'      => true,
     'lines'   => $result['lines'],
     'message' => implode(' ', $parts),
-], JSON_INVALID_UTF8_SUBSTITUTE);
+], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE);

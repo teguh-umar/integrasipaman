@@ -8,7 +8,7 @@ authors:
     family-names: DHAMAR
 repository-code: "https://github.com/teguh-umar/integrasipaman"
 license: GPL-3.0-or-later
-version: "4.16.1"
+version: "4.16.2"
 date-released: "2026-12-04"
 keywords:
   - glpi

@@ -77,9 +77,12 @@ jobs:
           echo "key=$key" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "has_composer=$([ -f composer.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "has_tests=$(ls tests/*_test.php tests/run_all.php >/dev/null 2>&1 && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "has_phpstan=$(ls phpstan.neon phpstan.neon.dist >/dev/null 2>&1 && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "has_phpcs=$(ls phpcs.xml phpcs.xml.dist .phpcs.xml >/dev/null 2>&1 && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          # Satu file yang cocok sudah cukup. (`ls a b` gagal jika salah satunya tidak ada, sehingga
+          # repo yang punya tests/*_test.php tanpa run_all.php dulu terdeteksi "tanpa tes".)
+          any() { for f in "$@"; do [ -e "$f" ] && { echo true; return; }; done; echo false; }
+          echo "has_tests=$(any tests/run_all.php tests/*_test.php)" >> "$GITHUB_OUTPUT"
+          echo "has_phpstan=$(any phpstan.neon phpstan.neon.dist)" >> "$GITHUB_OUTPUT"
+          echo "has_phpcs=$(any phpcs.xml phpcs.xml.dist .phpcs.xml)" >> "$GITHUB_OUTPUT"
           # Tag rilis sebelumnya untuk uji upgrade: tag tertinggi yang LEBIH RENDAH dari versi saat ini
           # (version_compare: 4.16.1-rc2 < 4.16.1). Utamakan rilis final; rc hanya jika belum ada final
           # di bawahnya. `git tag --sort=-v:refname` tidak dipakai: ia menaruh rc DI ATAS rilis finalnya.
@@ -291,7 +294,7 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/.github/scripts/glpi-ci.sh" dump-logs
 
   glpi-upgrade:
-    name: Upgrade from ${{ needs.detect.outputs.prev_tag }}
+    name: Upgrade from previous release
     needs: [detect, glpi-install]
     if: needs.detect.outputs.prev_tag != ''
     runs-on: ubuntu-latest
@@ -317,6 +320,8 @@ jobs:
           bash "$GITHUB_WORKSPACE/.github/scripts/glpi-ci.sh" deploy /tmp/pkg-prev "$KEY"
           docker exec glpi php bin/console plugin:install "$KEY" --force -u glpi --no-interaction
           docker exec glpi php bin/console plugin:activate "$KEY" --no-interaction
+          # Peringatan dari rilis lama bukan temuan untuk HEAD: mulai log bersih untuk upgrade.
+          bash "$GITHUB_WORKSPACE/.github/scripts/glpi-ci.sh" clear-log
       - name: Timpa dengan HEAD lalu upgrade
         run: |
           set -euo pipefail

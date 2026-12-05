@@ -113,8 +113,12 @@ cmd_logs_clean() {
   local cls
   cls="$(echo "${key:0:1}" | tr '[:lower:]' '[:upper:]')${key:1}"
   local hits
+  # Satu-satunya pesan yang dikecualikan: pemberitahuan GLPI sendiri saat file plugin diganti
+  # versi baru (Plugin.php "version changed ... update process has to be launched"). Itu langkah
+  # normal setiap upgrade, bukan error plugin.
   hits=$(docker exec glpi sh -c "cat $GLPI_LOG_DIR/php-errors.log 2>/dev/null" \
-    | grep -iE "plugins/$key/|GlpiPlugin.{1,2}$cls|Plugin$cls" || true)
+    | grep -iE "plugins/$key/|GlpiPlugin.{1,2}$cls|Plugin$cls|\"$key\"" \
+    | grep -vF "version changed. It has been deactivated as its update process has to be launched" || true)
   local deprecated others
   deprecated=$(printf '%s\n' "$hits" | grep -ciE 'deprecat' || true)
   others=$(printf '%s\n' "$hits" | grep -viE 'deprecat' | grep -v '^$' || true)
@@ -128,6 +132,12 @@ cmd_logs_clean() {
   echo "php-errors.log bersih untuk plugin $key"
 }
 
+# clear-log : kosongkan php-errors.log. Dipakai glpi-upgrade setelah rilis lama terpasang, agar
+# logs-clean hanya menilai upgrade ke HEAD, bukan peringatan yang memang ada di rilis lama.
+cmd_clear_log() {
+  docker exec -u root glpi sh -c ": > $GLPI_LOG_DIR/php-errors.log"
+}
+
 cmd_dump_logs() {
   docker logs glpi --tail 200 || true
   docker exec glpi sh -c "for f in $GLPI_LOG_DIR/*.log; do echo \"===== \$f\"; tail -100 \"\$f\"; done" || true
@@ -139,6 +149,7 @@ case "${1:-}" in
   deploy)      cmd_deploy "$2" "$3" ;;
   smoke)       cmd_smoke "$2" ;;
   logs-clean)  cmd_logs_clean "$2" ;;
+  clear-log)   cmd_clear_log ;;
   dump-logs)   cmd_dump_logs ;;
-  *) echo "usage: $0 {start|package SRC DEST|deploy PKG KEY|smoke KEY|logs-clean KEY|dump-logs}"; exit 2 ;;
+  *) echo "usage: $0 {start|package SRC DEST|deploy PKG KEY|smoke KEY|logs-clean KEY|clear-log|dump-logs}"; exit 2 ;;
 esac

@@ -11,6 +11,19 @@ Author: Teguh DHAMAR.
 This changelog starts at 4.11.0. For earlier releases, see the release's deploy checklist in the source repository
 (`docs/vX.Y.Z-deploy-checklist.md`) and its git tag.
 
+## [4.16.3-rc1] — 2026-12-14
+
+Shared ConfigTab r7 only (suite commit f871b21, byte-identical to `shared/pgnsuite/ConfigTab.php`). No other change.
+
+- The suite settings page (ICT Tools under Setup) opens each plugin's section with a **Plugin version** box:
+  installed version, latest release, status (Up to date, Update available, Newer than the latest release) and last
+  check. The Versions section gets the same two columns. The latest releases come from the public suite manifest
+  `teguh-umar/pgn-glpi-suite-versions`, read at most every 12 hours when an admin opens the page; a switch in the
+  General section turns the check off.
+- Why this plugin first: GLPI loads active plugins in installation order and the first suite plugin loaded supplies
+  the shared class. On production that is integrasipaman, so its r5 copy hid the r6/r7 additions for every plugin.
+- `tests/menu_test.php` pins the r7 hash.
+
 ## [4.16.2] — 2026-12-06
 
 Final of `4.16.2-rc1` (version only), verified on staging (GLPI 11.0.13): upgrade from 4.16.1 with seeded tables,

@@ -223,7 +223,7 @@ check(($used['$tab'] ?? []) === ['pbi.php'] && isset($options_rw['insights'], $o
 // that plugin on production (lowest glpi_plugins.id).
 $expected = [
     'Menu.php'      => '34F40CBBFE14842972BB8806F6F0E9C8810D914FD57D2D1DD286033255CCCF88',   // r2
-    'ConfigTab.php' => '46FEAA6C01CB000722A496D0922892ED37FFB9CD0CF892F2851EC9423C2B59C8',   // r5
+    'ConfigTab.php' => 'C41FDFD26B9430ECD09EFE57040FADD300734D10559DB0EAB2AD0CD2A8BA79BE',   // r7
     'AssetTab.php'  => 'F8629CCA6D141B1E9271686C8D7F9D65E4FC84E39CF07E85B10FBC849A0B2466',   // r2
 ];
 // Found by walking up from the plugin root, because the plugin is checked out

@@ -207,10 +207,16 @@ class PluginIntegrasipamanJmsApi
             $signature
         );
 
+        if (!self::isUrlAllowed($url)) {
+            trigger_error('JumpServer API URL refused by GLPI_SERVERSIDE_URL_ALLOWLIST', E_USER_WARNING);
+            return null;
+        }
+
         $curl_handle = curl_init();
 
         curl_setopt_array($curl_handle, [
             CURLOPT_URL            => $url,
+            CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER     => [
                 'Accept: application/json',
@@ -250,6 +256,41 @@ class PluginIntegrasipamanJmsApi
         // A non-paginated endpoint returns a bare list, handled by the
         // caller's "$body['results'] ?? $body" fallback.
         return $data;
+    }
+
+    /**
+     * GLPI's server-side URL allowlist (GLPI_SERVERSIDE_URL_ALLOWLIST, Toolbox::isUrlSafe()),
+     * checked on the scheme, host and path only (see allowlistCopy()): GLPI's default list
+     * accepts no port or credentials, and a JumpServer behind a port must keep working.
+     * GLPI 12 drops isUrlSafe(); there the request goes ahead as before. Redirects are
+     * never followed (CURLOPT_FOLLOWLOCATION false), so this one check covers the request.
+     */
+    public static function isUrlAllowed(string $url): bool
+    {
+        if (!method_exists(\Toolbox::class, 'isUrlSafe')) {
+            return true;
+        }
+        $copy = self::allowlistCopy($url);
+
+        return $copy !== null && \Toolbox::isUrlSafe($copy);
+    }
+
+    /**
+     * PURE. "scheme://host/path" of $url without port, credentials, query or fragment;
+     * null if $url has no http(s) scheme or no host.
+     */
+    public static function allowlistCopy(string $url): ?string
+    {
+        $parts = parse_url($url);
+        if (!is_array($parts) || !isset($parts['scheme'], $parts['host'])) {
+            return null;
+        }
+        $scheme = strtolower($parts['scheme']);
+        if ($scheme !== 'http' && $scheme !== 'https') {
+            return null;
+        }
+
+        return $scheme . '://' . $parts['host'] . ($parts['path'] ?? '');
     }
 
     /**
@@ -339,10 +380,16 @@ class PluginIntegrasipamanJmsApi
             $headers[] = 'Content-Type: application/json';
         }
 
+        $url = rtrim($base_url, '/') . $api_path;
+        if (!self::isUrlAllowed($url)) {
+            return ['code' => 0, 'body' => null, 'error' => 'URL refused by GLPI_SERVERSIDE_URL_ALLOWLIST'];
+        }
+
         $curl_handle = curl_init();
 
         curl_setopt_array($curl_handle, [
-            CURLOPT_URL            => rtrim($base_url, '/') . $api_path,
+            CURLOPT_URL            => $url,
+            CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_CUSTOMREQUEST  => strtoupper($method),
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER     => $headers,

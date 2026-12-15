@@ -11,6 +11,7 @@
 
 include('../../../inc/includes.php');
 
+Session::checkLoginUser();
 if (!PluginIntegrasipamanMenu::canView()) {
     Html::displayRightError();
 }

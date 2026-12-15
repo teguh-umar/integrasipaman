@@ -3,7 +3,10 @@
 /**
  * PGN Suite — shared suite tab on asset forms (Computer, NetworkEquipment,
  * custom assets …), with one horizontal sub-tab per plugin section. Its title is
- * the customisable suite label (default "ICT Tools", see ConfigTab).
+ * the customisable suite label (default "ICT Tools", see ConfigTab) (revision r3).
+ *
+ * r3 (2026-12-15): code unchanged; this header gains the "(revision rN)" marker that
+ * lib/pgnsuite/load.php reads to load the newest active copy (suite r8 rollout).
  *
  * CANONICAL COPY: …/Documents/PGN GLPI Suite/shared/pgnsuite/AssetTab.php
  * Every participating plugin ships this file byte-identical at lib/pgnsuite/AssetTab.php.

@@ -1,9 +1,15 @@
 <?php
 
 /**
- * PGN Suite — shared settings page, one entry in the Setup sidebar (revision r7).
+ * PGN Suite — shared settings page, one entry in the Setup sidebar (revision r8).
  * Its title is the customisable suite label (default "ICT Tools"), the same one the
  * Tools ICT menu uses, edited in this page's own "General" section.
+ *
+ * r8 (2026-12-15, user decision): ships with lib/pgnsuite/load.php, which loads this
+ * class, Menu and AssetTab from the active suite plugin with the newest copy instead
+ * of from whichever plugin GLPI loads first (design: docs/pgnsuite-r8-loader-design.md
+ * in the suite). The Versions section says which copy of each class is running.
+ * Otherwise unchanged; CONTRACT_VERSION stays 1.
  *
  * r7 (2026-12-10, user request): a "Plugin version" box at the top of every plugin's
  * section (installed version, latest release, status, last check), and the same two
@@ -46,8 +52,8 @@ final class ConfigTab extends CommonGLPI
 {
     public const CONTRACT_VERSION = 1;
 
-    /** Revision of this shared file (r7). Shown in the "Versions" section. */
-    public const REVISION = 7;
+    /** Revision of this shared file (r8). Shown in the "Versions" section. */
+    public const REVISION = 8;
 
     /** The suite's release manifest: {"schema":1,"plugins":{"<key>":{"version":"x.y.z"}}}. */
     public const MANIFEST_URL = 'https://raw.githubusercontent.com/teguh-umar/pgn-glpi-suite-versions/main/versions.json';
@@ -391,14 +397,40 @@ final class ConfigTab extends CommonGLPI
         }
         echo '</tbody></table>';
         echo '<div class="form-text mb-1">' . htmlescape(self::checkSummary($latest)) . '</div>';
-        echo '<div class="form-text">'
-            . htmlescape(sprintf(
-                'Installed versions, as in Setup > Plugins. This page runs ConfigTab r%d; '
-                . 'a plugin with an older copy gets the current one in its next release.',
-                self::REVISION
-            ))
+        echo '<div class="form-text mb-1">'
+            . htmlescape(
+                'Installed versions, as in Setup > Plugins. '
+                . 'A plugin with an older copy gets the current one in its next release.'
+            )
             . '</div>';
+        echo '<div class="form-text">' . htmlescape(self::loadedSummary()) . '</div>';
         echo '</div></div>';
+    }
+
+    /**
+     * Which copy of each shared class runs in this request, as lib/pgnsuite/load.php
+     * recorded it, e.g. "Running: ConfigTab r8 from integrasipaman · Menu r3 from …".
+     */
+    private static function loadedSummary(): string
+    {
+        $choices = function_exists(__NAMESPACE__ . '\\loaded') ? loaded() : [];
+        $parts = [];
+        foreach (['ConfigTab', 'Menu', 'AssetTab'] as $class) {
+            $choice = $choices[$class] ?? null;
+            if (is_array($choice) && isset($choice['key'])) {
+                $parts[] = sprintf(
+                    '%s %s from %s',
+                    $class,
+                    isset($choice['revision']) ? 'r' . (int) $choice['revision'] : '(own copy, after an error)',
+                    (string) $choice['key']
+                );
+            } elseif (class_exists(__NAMESPACE__ . '\\' . $class, false)) {
+                $parts[] = $class === 'ConfigTab'
+                    ? sprintf('ConfigTab r%d loaded by a plugin without the r8 loader', self::REVISION)
+                    : $class . ' loaded by a plugin without the r8 loader';
+            }
+        }
+        return 'Running: ' . implode(' · ', $parts) . '.';
     }
 
     /**

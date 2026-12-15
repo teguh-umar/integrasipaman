@@ -11,6 +11,19 @@ Author: Teguh DHAMAR.
 This changelog starts at 4.11.0. For earlier releases, see the release's deploy checklist in the source repository
 (`docs/vX.Y.Z-deploy-checklist.md`) and its git tag.
 
+## [4.16.4-rc1] — 2026-12-15
+
+Shared suite code r8 only (byte-identical to the suite's `shared/pgnsuite/`). No other change.
+
+- New `lib/pgnsuite/load.php`: `setup.php` loads ConfigTab, Menu and AssetTab through it instead of
+  `class_exists()` + `require_once`. It loads the copy with the highest revision among the **active** suite
+  plugins, so an old copy in the plugin GLPI happens to load first no longer hides newer ones. Any problem
+  falls back to this plugin's own copy. Why this plugin first: it loads first on production, so its loader
+  decides for the whole suite.
+- ConfigTab r8: the Versions section says which copy of each shared class is running
+  ("Running: ConfigTab r8 from …"). Menu r3 and AssetTab r3 only gain the revision marker in their header.
+- Tests pin the new hashes and check that `setup.php` uses the loader.
+
 ## [4.16.3-rc1] — 2026-12-14
 
 Shared ConfigTab r7 only (suite commit f871b21, byte-identical to `shared/pgnsuite/ConfigTab.php`). No other change.

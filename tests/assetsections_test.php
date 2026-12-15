@@ -165,17 +165,17 @@ check(str_contains($setup_code, 'AssetTab::register(PluginIntegrasipamanAssetSec
       'setup.php registers AssetTab for this plugin itemtypes');
 check(str_contains($setup_code, "'PluginIntegrasipamanAssetSections::sections'"),
       'setup.php points the AssetTab hook at the provider');
-check(str_contains($setup_code, 'require_once __DIR__ . \'/lib/pgnsuite/AssetTab.php\''),
-      'setup.php ships and requires the canonical AssetTab');
-check(str_contains($setup_code, 'class_exists(\GlpiPlugin\Pgnsuite\AssetTab::class, false)'),
-      'the require is guarded with class_exists(..., false), as ConfigTab is');
+check(str_contains($setup_code, 'require_once __DIR__ . \'/lib/pgnsuite/load.php\''),
+      'setup.php requires the shared loader (suite r8)');
+check(str_contains($setup_code, '\GlpiPlugin\Pgnsuite\load(\'AssetTab\', __DIR__)'),
+      'setup.php loads AssetTab through the shared loader, which picks the newest active copy');
 
 // --- the shipped canonical file -------------------------------------------
 $asset_tab = __DIR__ . '/../lib/pgnsuite/AssetTab.php';
 check(is_file($asset_tab), 'lib/pgnsuite/AssetTab.php ships with the plugin');
 $bytes = (string) file_get_contents($asset_tab);
-check(strtoupper(hash('sha256', $bytes)) === 'F8629CCA6D141B1E9271686C8D7F9D65E4FC84E39CF07E85B10FBC849A0B2466',
-      'the shipped AssetTab is byte-identical to canonical r2');
+check(strtoupper(hash('sha256', $bytes)) === 'CB2C677EC3097EE5D331AAD91601E30D44DE07B326A5A317E82CDEF966A1D83A',
+      'the shipped AssetTab is byte-identical to canonical r3');
 check(!str_contains($bytes, "\r\n"),
       'the shipped AssetTab is LF-only - a CRLF copy changes the SHA and breaks the contract check');
 

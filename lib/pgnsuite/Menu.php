@@ -2,7 +2,10 @@
 
 /**
  * PGN Suite — one shared top-level sidebar menu, with one entry per plugin
- * (like core Assets / Assistance). Its label is customisable (see label()).
+ * (like core Assets / Assistance). Its label is customisable (see label()) (revision r3).
+ *
+ * r3 (2026-12-15): code unchanged; this header gains the "(revision rN)" marker that
+ * lib/pgnsuite/load.php reads to load the newest active copy (suite r8 rollout).
  *
  * CANONICAL COPY: …/Documents/PGN GLPI Suite/shared/pgnsuite/Menu.php
  * Every participating plugin ships this file byte-identical at lib/pgnsuite/Menu.php.

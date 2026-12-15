@@ -23,7 +23,7 @@
 // row in glpi_plugins. Confirmed by comparison against a working
 // reference plugin on the target instance, which has no such guard.
 
-define('PLUGIN_INTEGRASIPAMAN_VERSION', '4.16.3-rc1');
+define('PLUGIN_INTEGRASIPAMAN_VERSION', '4.16.4-rc1');
 
 // Minimum GLPI version, inclusive
 define('PLUGIN_INTEGRASIPAMAN_MIN_GLPI', '10.0.0');
@@ -182,14 +182,14 @@ function plugin_init_integrasipaman(): void
         include_once(__DIR__ . '/inc/useraccess.class.php');
         Plugin::registerClass('PluginIntegrasipamanUserAccess', ['addtabon' => 'User']);
 
-        // Shared "ICT Tools" tab on Setup > General (suite contract v1). The
-        // class ships byte-identical in every participating plugin; whichever
-        // active plugin loads first supplies it. class_exists(..., false) on
-        // purpose - the autoloader would go looking for a plugins/pgnsuite/
-        // that does not exist.
-        if (!class_exists(\GlpiPlugin\Pgnsuite\ConfigTab::class, false)) {
-            require_once __DIR__ . '/lib/pgnsuite/ConfigTab.php';
-        }
+        // Shared "ICT Tools" settings page (suite contract v1). The class ships
+        // byte-identical in every participating plugin. From suite r8 the
+        // shared loader picks the newest copy among the ACTIVE suite plugins,
+        // whichever loads first (suite docs/pgnsuite-r8-loader-design.md), and
+        // falls back to this plugin's own copy on any problem. Not the
+        // autoloader: there is no plugins/pgnsuite/ for it to find.
+        require_once __DIR__ . '/lib/pgnsuite/load.php';
+        \GlpiPlugin\Pgnsuite\load('ConfigTab', __DIR__);
         \GlpiPlugin\Pgnsuite\ConfigTab::register();
         $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\ConfigTab::HOOK]['integrasipaman'] =
             'PluginIntegrasipamanConfig::suiteSection';
@@ -197,16 +197,13 @@ function plugin_init_integrasipaman(): void
         // Shared "ICT Tools" tab on asset forms (suite contract v1 r1, user
         // decision 2026-09-24): the plugin tabs that used to sit side by side
         // on a Computer become horizontal sub-tabs of one tab. Same shipping
-        // rules as ConfigTab above - byte-identical copy, first active plugin
-        // to load it wins, class_exists(..., false) so the autoloader does not
-        // hunt for a plugins/pgnsuite/ that does not exist.
+        // rules as ConfigTab above - byte-identical copy, newest active copy
+        // wins through the shared loader (suite r8).
         //
         // This replaces the two 'addtabon' => 'Computer' registrations above.
         // Both sections still gate on their own right inside sections(), so a
         // user with neither sees no tab at all rather than an empty one.
-        if (!class_exists(\GlpiPlugin\Pgnsuite\AssetTab::class, false)) {
-            require_once __DIR__ . '/lib/pgnsuite/AssetTab.php';
-        }
+        \GlpiPlugin\Pgnsuite\load('AssetTab', __DIR__);
         include_once(__DIR__ . '/inc/assetsections.class.php');
         \GlpiPlugin\Pgnsuite\AssetTab::register(PluginIntegrasipamanAssetSections::ITEMTYPES);
         $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\AssetTab::HOOK]['integrasipaman'] =
@@ -228,14 +225,11 @@ function plugin_init_integrasipaman(): void
 
         // One entry in the shared suite sidebar menu (hub §5, v3.9.0), instead
         // of this plugin's own top-level sector. Same shipping rules as
-        // ConfigTab above: byte-identical copy, first active plugin to load
-        // it wins, class_exists(..., false) so the autoloader does not hunt
-        // for a plugins/pgnsuite/ that does not exist. The provider is a
+        // ConfigTab above: byte-identical copy, newest active copy wins
+        // through the shared loader (suite r8). The provider is a
         // string because the shared class calls it by name; see
         // inc/menu.class.php.
-        if (!class_exists(\GlpiPlugin\Pgnsuite\Menu::class, false)) {
-            require_once __DIR__ . '/lib/pgnsuite/Menu.php';
-        }
+        \GlpiPlugin\Pgnsuite\load('Menu', __DIR__);
         \GlpiPlugin\Pgnsuite\Menu::register('integrasipaman');
         $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\Menu::HOOK]['integrasipaman'] =
             'PluginIntegrasipamanMenu::entry';

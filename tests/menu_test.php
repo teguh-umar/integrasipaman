@@ -153,8 +153,9 @@ check($entry['page'] === $BASE . '/config.form.php', 'and the entry opens Setup'
 
 // --- wiring in setup.php ---------------------------------------------------
 $setup = (string) file_get_contents(__DIR__ . '/../setup.php');
-check(preg_match("/if \(!class_exists\(\\\\GlpiPlugin\\\\Pgnsuite\\\\Menu::class, false\)\) \{\s*require_once __DIR__ \. '\/lib\/pgnsuite\/Menu\.php';/", $setup) === 1,
-      'the shared Menu is loaded only when no other plugin already did');
+check(str_contains($setup, "require_once __DIR__ . '/lib/pgnsuite/load.php';")
+      && str_contains($setup, "\\GlpiPlugin\\Pgnsuite\\load('Menu', __DIR__);"),
+      'the shared Menu is loaded through the shared loader (suite r8: newest active copy wins)');
 check(str_contains($setup, "\\GlpiPlugin\\Pgnsuite\\Menu::register('integrasipaman');"),
       'the shared Menu is registered for integrasipaman');
 check(preg_match("/Menu::HOOK\]\['integrasipaman'\]\s*=\s*'PluginIntegrasipamanMenu::entry';/", $setup) === 1,
@@ -218,13 +219,14 @@ check(($used['$tab'] ?? []) === ['pbi.php'] && isset($options_rw['insights'], $o
       "front/pbi.php's \$tab values ('insights'/'report') are both options");
 
 // --- the shared files are the canonical revisions ---------------------------
-// Byte-exact on purpose, no line-ending normalisation: whichever active plugin
-// loads first supplies the class to the whole suite, and integrasipaman is
-// that plugin on production (lowest glpi_plugins.id).
+// Byte-exact on purpose, no line-ending normalisation: integrasipaman loads
+// first on production (lowest glpi_plugins.id), so its load.php decides which
+// copy of each class the whole suite runs (suite r8).
 $expected = [
-    'Menu.php'      => '34F40CBBFE14842972BB8806F6F0E9C8810D914FD57D2D1DD286033255CCCF88',   // r2
-    'ConfigTab.php' => 'C41FDFD26B9430ECD09EFE57040FADD300734D10559DB0EAB2AD0CD2A8BA79BE',   // r7
-    'AssetTab.php'  => 'F8629CCA6D141B1E9271686C8D7F9D65E4FC84E39CF07E85B10FBC849A0B2466',   // r2
+    'Menu.php'      => '23CCF1DA53AE22EF911D00527D05173CAF05493615795501798CFE6FEBC9C83E',   // r3
+    'ConfigTab.php' => '507CED9AEE89D7D5DCF7185A0B08445D87F1FBDAF16B9B47C9AFC91DCCC3CF5F',   // r8
+    'AssetTab.php'  => 'CB2C677EC3097EE5D331AAD91601E30D44DE07B326A5A317E82CDEF966A1D83A',   // r3
+    'load.php'      => 'C8321E0ACC1FA83BDADC086B6404D15959547405694A9B751064E7C2E674B22E',   // loader r1
 ];
 // Found by walking up from the plugin root, because the plugin is checked out
 // two ways: inside the monorepo (four levels down) and at the root of its own
@@ -254,7 +256,7 @@ foreach ($expected as $file => $sha) {
 // ships a different one hands the suite a different page.
 $page = __DIR__ . '/../front/pgnsuite.settings.php';
 $page_sha = is_file($page) ? strtoupper(hash_file('sha256', $page)) : 'missing';
-check($page_sha === '4BFF4A4B9866CF7373DE2B45EB096BE4D72999E854E2C2887806F5573F6B49FA',
+check($page_sha === '327A77B3A04060FA4711B63E3D04FCA8AA198075679E3D2F223E856B861DFF14',
       "front/pgnsuite.settings.php is the canonical revision (got $page_sha)");
 check(str_contains($attr, 'front/pgnsuite.settings.php -text'),
       'front/pgnsuite.settings.php is kept byte-exact by .gitattributes');

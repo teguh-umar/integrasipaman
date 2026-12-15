@@ -224,7 +224,7 @@ check(($used['$tab'] ?? []) === ['pbi.php'] && isset($options_rw['insights'], $o
 // copy of each class the whole suite runs (suite r8).
 $expected = [
     'Menu.php'      => '23CCF1DA53AE22EF911D00527D05173CAF05493615795501798CFE6FEBC9C83E',   // r3
-    'ConfigTab.php' => '507CED9AEE89D7D5DCF7185A0B08445D87F1FBDAF16B9B47C9AFC91DCCC3CF5F',   // r8
+    'ConfigTab.php' => 'C57CBDD5DA7EAC46643505AEEFE881B2FF36973FE9608D08148BB71637177AD9',   // r9
     'AssetTab.php'  => 'CB2C677EC3097EE5D331AAD91601E30D44DE07B326A5A317E82CDEF966A1D83A',   // r3
     'load.php'      => 'C8321E0ACC1FA83BDADC086B6404D15959547405694A9B751064E7C2E674B22E',   // loader r1
 ];
@@ -256,7 +256,7 @@ foreach ($expected as $file => $sha) {
 // ships a different one hands the suite a different page.
 $page = __DIR__ . '/../front/pgnsuite.settings.php';
 $page_sha = is_file($page) ? strtoupper(hash_file('sha256', $page)) : 'missing';
-check($page_sha === '327A77B3A04060FA4711B63E3D04FCA8AA198075679E3D2F223E856B861DFF14',
+check($page_sha === 'A42E585051AA027BF973EC5ED8292E3CFAFCAEFADCA22496FFA325D4B60ED2CA',
       "front/pgnsuite.settings.php is the canonical revision (got $page_sha)");
 check(str_contains($attr, 'front/pgnsuite.settings.php -text'),
       'front/pgnsuite.settings.php is kept byte-exact by .gitattributes');

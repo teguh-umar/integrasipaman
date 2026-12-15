@@ -37,6 +37,21 @@ class PluginIntegrasipamanExporter
     }
 
     /**
+     * Every cell of one CSV line through sanitizeCell(), header line included
+     * (4.16.4-rc2, parime rule glpi-csv-cell-not-neutralized).
+     *
+     * @param array<int|string, mixed> $row
+     * @return list<string>
+     */
+    public static function neutralizeRow(array $row): array
+    {
+        return array_map(
+            static fn($v): string => self::sanitizeCell((string) $v),
+            array_values($row)
+        );
+    }
+
+    /**
      * Stream the dataset as a real comma-separated CSV, forced as a
      * download. A leading UTF-8 BOM keeps Excel from misreading non-ASCII
      * text. $filename must be caller-built from trusted parts only (never
@@ -56,13 +71,10 @@ class PluginIntegrasipamanExporter
 
         $output = fopen('php://output', 'w');
         fwrite($output, "\xEF\xBB\xBF");
-        fputcsv($output, $columns);
+        fputcsv($output, self::neutralizeRow($columns));
 
         foreach ($rows as $row) {
-            fputcsv($output, array_map(
-                static fn($v): string => self::sanitizeCell((string) $v),
-                array_values((array) $row)
-            ));
+            fputcsv($output, self::neutralizeRow((array) $row));
         }
 
         fclose($output);

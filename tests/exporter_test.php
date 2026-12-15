@@ -32,4 +32,14 @@ check(str_contains($out, "A,B\n") || str_contains($out, "A,B\r\n"), 'sendCsv wri
 check(str_contains($out, '"\'=2"') || str_contains($out, "'=2"),    'sendCsv sanitises the =2 cell');
 check(str_contains($out, "ls,ok"),                 'sendCsv writes a plain data row');
 
+// --- neutralizeRow (4.16.4-rc2): every cell, header line included -----
+check($E::neutralizeRow(['=1', 'a', 2, null]) === ["'=1", 'a', '2', ''], 'neutralizeRow sanitises each cell and casts to string');
+check($E::neutralizeRow(['k' => '+x']) === ["'+x"],                        'neutralizeRow returns a list');
+ob_start();
+$E::sendCsv('x.csv', ['=H', 'B'], []);
+$out = ob_get_clean();
+check(str_contains($out, "'=H"),                    'sendCsv sanitises the header row too');
+$src = (string) file_get_contents(__DIR__ . '/../inc/exporter.class.php');
+check(preg_match_all('/fputcsv\(\$output, self::neutralizeRow\(/', $src) === 2, 'both fputcsv calls pass through neutralizeRow');
+
 exit($fails > 0 ? 1 : 0);

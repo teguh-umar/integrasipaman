@@ -11,6 +11,24 @@ Author: Teguh DHAMAR.
 This changelog starts at 4.11.0. For earlier releases, see the release's deploy checklist in the source repository
 (`docs/vX.Y.Z-deploy-checklist.md`) and its git tag.
 
+## [4.16.4-rc2] — 2026-12-15
+
+The suite's adoption of parime's security checks v1.15.1, and shared ConfigTab r9. Replaces rc1 for the VM.
+
+- Every JumpServer request (`inc/jmsapi.class.php`, both call sites) is checked against GLPI's server-side
+  URL allowlist (`GLPI_SERVERSIDE_URL_ALLOWLIST`, `Toolbox::isUrlSafe()`) before it is sent. The check uses
+  the address without port, credentials or query, so a JumpServer behind a port keeps working with GLPI's
+  default list. A refused address fails the request with "refused by GLPI_SERVERSIDE_URL_ALLOWLIST".
+  Redirects stay off (`CURLOPT_FOLLOWLOCATION` now set explicitly).
+- CSV export: the header line, not only the data lines, is neutralized against spreadsheet formulas
+  (new `PluginIntegrasipamanExporter::neutralizeRow()`).
+- `front/manual.php` calls `Session::checkLoginUser()` before its existing right check.
+- Shared ConfigTab r9 (byte-identical to the suite's `shared/pgnsuite/`): the version-list fetch is subject to
+  the same allowlist; the settings page requires a logged-in user; the settings sub-nav shows plugin names
+  only (versions stay in each section's "Plugin version" box and in the Versions section).
+- Tests: new `tests/jmsapi_allowlist_test.php`; `exporter_test.php` covers `neutralizeRow()`; hash pins
+  updated to r9.
+
 ## [4.16.4-rc1] — 2026-12-15
 
 Shared suite code r8 only (byte-identical to the suite's `shared/pgnsuite/`). No other change.

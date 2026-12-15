@@ -1,9 +1,17 @@
 <?php
 
 /**
- * PGN Suite — shared settings page, one entry in the Setup sidebar (revision r8).
+ * PGN Suite — shared settings page, one entry in the Setup sidebar (revision r9).
  * Its title is the customisable suite label (default "ICT Tools"), the same one the
  * Tools ICT menu uses, edited in this page's own "General" section.
+ *
+ * r9 (2026-12-15, suite adoption of parime's security checks v1.15.1): the manifest is
+ * fetched only if GLPI's server-side URL allowlist (GLPI_SERVERSIDE_URL_ALLOWLIST) accepts
+ * MANIFEST_URL, checked here and again inside callCurl(); a refused URL is reported as
+ * the check error. front/pgnsuite.settings.php now calls Session::checkLoginUser() first.
+ * The sub-nav shows plugin names only (user request): installed versions stay in each
+ * section's "Plugin version" box and in the "Versions" section.
+ * Otherwise unchanged; CONTRACT_VERSION stays 1.
  *
  * r8 (2026-12-15, user decision): ships with lib/pgnsuite/load.php, which loads this
  * class, Menu and AssetTab from the active suite plugin with the newest copy instead
@@ -52,8 +60,8 @@ final class ConfigTab extends CommonGLPI
 {
     public const CONTRACT_VERSION = 1;
 
-    /** Revision of this shared file (r8). Shown in the "Versions" section. */
-    public const REVISION = 8;
+    /** Revision of this shared file (r9). Shown in the "Versions" section. */
+    public const REVISION = 9;
 
     /** The suite's release manifest: {"schema":1,"plugins":{"<key>":{"version":"x.y.z"}}}. */
     public const MANIFEST_URL = 'https://raw.githubusercontent.com/teguh-umar/pgn-glpi-suite-versions/main/versions.json';
@@ -315,23 +323,20 @@ final class ConfigTab extends CommonGLPI
             . '@media (min-width:768px){.pgnsuite-config-nav{width:max-content;max-width:16rem}'
             . '.pgnsuite-config-nav .nav-link{overflow:hidden;text-overflow:ellipsis}}'
             . '.pgnsuite-config-body{flex:1 1 auto;min-width:0}'
-            . '.pgnsuite-version{font-weight:normal;opacity:.7}'
             . '</style>';
         echo '<div class="d-flex flex-column flex-md-row gap-3 pgnsuite-config">';
         echo '<div class="pgnsuite-config-nav"><div class="nav flex-column pgnsuite-subnav" role="tablist">';
         $installed = self::installedPlugins(array_keys($sections));
         foreach ($sections as $key => $section) {
             $is_active = $key === $active;
-            $version   = $installed[$key]['version'] ?? '';
             echo sprintf(
-                '<button type="button" class="nav-link%s" data-bs-toggle="pill" data-bs-target="#pgnsuite-%s" role="tab" aria-selected="%s" title="%s"><i class="%s me-2"></i>%s%s</button>',
+                '<button type="button" class="nav-link%s" data-bs-toggle="pill" data-bs-target="#pgnsuite-%s" role="tab" aria-selected="%s" title="%s"><i class="%s me-2"></i>%s</button>',
                 $is_active ? ' active' : '',
                 htmlescape($key),
                 $is_active ? 'true' : 'false',
-                htmlescape($version !== '' ? $section['title'] . ' ' . $version : $section['title']),
-                htmlescape($section['icon']),
                 htmlescape($section['title']),
-                $version !== '' ? '<small class="pgnsuite-version ms-2">' . htmlescape($version) . '</small>' : ''
+                htmlescape($section['icon']),
+                htmlescape($section['title'])
             );
         }
         echo '</div></div>';
@@ -621,17 +626,22 @@ final class ConfigTab extends CommonGLPI
     }
 
     /**
-     * One HTTPS GET of MANIFEST_URL through GLPI's curl helper (proxy settings included).
+     * One HTTPS GET of MANIFEST_URL through GLPI's curl helper (proxy settings included),
+     * only if GLPI's server-side URL allowlist accepts it (r9).
      *
      * @return array{0: array<string, string>|null, 1: string} [versions or null, error text]
      */
     private static function fetchManifest(): array
     {
+        if (!Toolbox::isUrlSafe(self::MANIFEST_URL)) {
+            return [null, 'refused by GLPI_SERVERSIDE_URL_ALLOWLIST'];
+        }
         $msgerr = '';
+        $curl_error = null;
         $body = Toolbox::callCurl(self::MANIFEST_URL, [
             CURLOPT_CONNECTTIMEOUT => 3,
             CURLOPT_TIMEOUT        => 5,
-        ], $msgerr);
+        ], $msgerr, $curl_error, true);
         if (!is_string($body) || $body === '') {
             return [null, mb_substr($msgerr !== '' ? (string) $msgerr : 'no answer', 0, 200)];
         }

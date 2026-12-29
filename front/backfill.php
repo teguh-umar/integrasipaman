@@ -25,11 +25,11 @@ Session::checkRight(PluginIntegrasipamanProfile::RIGHT_CONFIG, UPDATE);
 Html::header(
     __('JumpServer Terminal Backfill', 'integrasipaman'),
     '',
-    \GlpiPlugin\Pgnsuite\Menu::SECTOR,
+    \GlpiPlugin\Berkahsuite\Menu::SECTOR,
     'integrasipaman',
     'setup'
 );
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('integrasipaman', 'setup');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('integrasipaman', 'setup');
 
 // v4.0.0: back-fill the JumpServer of the entity the admin is working in.
 // pullMonth() reads the current connection; with several connections and

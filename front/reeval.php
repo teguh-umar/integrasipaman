@@ -41,11 +41,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
 Html::header(
     __('Re-evaluate JumpServer commands', 'integrasipaman'),
     '',
-    \GlpiPlugin\Pgnsuite\Menu::SECTOR,
+    \GlpiPlugin\Berkahsuite\Menu::SECTOR,
     'integrasipaman',
     'setup'
 );
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('integrasipaman', 'setup');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('integrasipaman', 'setup');
 
 try {
     PluginIntegrasipamanCorrelation::resolveAll(10.0);

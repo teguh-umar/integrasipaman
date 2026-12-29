@@ -24,7 +24,7 @@ database, shared library, interface, quality, documentation and commits.
   version changed.
 - Offline tests: `see tests/ in the plugin folder`
 - Release check (builds and verifies the zip): `none yet`
-- Shared files in `lib/pgnsuite/` are byte-identical copies of the suite's canonical files. Never
+- Shared files in `lib/berkahsuite/` are byte-identical copies of the suite's canonical files. Never
   edit them here; their SHA-256 is pinned by the tests and the release check.
 - Use only fictitious data (RFC 5737 addresses, `example.org`, invented names) in tests, fixtures,
   examples and documentation.

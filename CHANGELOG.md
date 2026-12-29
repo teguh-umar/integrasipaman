@@ -11,6 +11,45 @@ Author: Teguh DHAMAR.
 This changelog starts at 4.11.0. For earlier releases, see the release's deploy checklist in the source repository
 (`docs/vX.Y.Z-deploy-checklist.md`) and its git tag.
 
+## 4.17.0-rc1 (unreleased)
+
+- **Admin users review** (new page, Tools > JumpServer > Admin users review, `front/adminreview.php`, class
+  `PluginIntegrasipamanAdminReview`; spec `docs/superpowers/specs/2026-12-29-admin-users-review-design.md`). One row
+  per account integrasipaman treats as a JumpServer admin, which is what rates a high-risk production command MEDIUM
+  instead of HIGH: user map rows with is_admin (GLPI group, fallback list or manual), plus fallback lines no command
+  has used yet. Per row: why admin, GLPI user status, the JumpServer account and role, last activity, and the
+  high-risk production commands lowered in 90 days.
+  - Flags: not in JumpServer, disabled or expired in JumpServer, GLPI user inactive or deleted, no activity for N days,
+    no admin role in JumpServer, fallback line never seen, fallback duplicate (one login on two lines), manual override.
+    The JumpServer checks are off while the last user pull is more than 2 days old or empty.
+  - Decisions like grcmanager's access review: Access approved / To change / To remove, a comment required for the
+    last two; append-only in the new table `glpi_plugin_jumpserver_adminreviews`; "X of N reviewed" over a review
+    period (a decision older than it is due again). Recording a decision needs the configuration right (UPDATE);
+    viewing needs the report right.
+  - Export CSV and Export PDF (print view) carry the connection, the data dates and the settings, for the grcmanager
+    Periodic review ticket.
+  - Settings on the page (all connections, root entity): no-activity days (90), review period days (90), JumpServer
+    admin role names (`SystemAdmin, System administrator`). Config keys `adminreview_idle_days`,
+    `adminreview_period_days`, `adminreview_admin_roles`.
+  - The JumpServer user string and the comment are posted hex-encoded, so the WAF never sees free text.
+- The user pull also stores `is_active`, `last_login` and `date_expired` (three new columns of
+  `glpi_plugin_jumpserver_jmsusers`, added on upgrade; a far-future "never expires" date is stored as NULL).
+- Tests: `tests/adminreview_test.php`; `jmsusers_pull_test.php` covers the three new fields; `menu_test.php` counts the
+  new page and option.
+
+## 4.16.4-rc3 (unreleased)
+
+- **Berkah Suite for GLPI, shared r10** (rename phase 2; suite plan `docs/berkah-suite-rename-plan.md`). The
+  shared suite classes now live in `lib/berkahsuite/` under the namespace `GlpiPlugin\Berkahsuite` (ConfigTab r10,
+  Menu r4, AssetTab r4, loader r2), and the settings page is `front/berkahsuite.settings.php`. Hooks, the config
+  context and the menu sector are named `berkahsuite`. Behaviour is unchanged:
+  - the suite settings (menu label, version check) are copied once from the old `pgnsuite` context;
+  - `lib/pgnsuite/` keeps only transition bridges, so a suite plugin still on r9 shows one menu and one Setup
+    entry, not two;
+  - r10 also reads the old hook names, and the old settings address still opens the page where this plugin had it.
+- `tests/menu_test.php` pins the r10 revisions and the new settings page; the plugin's own .gitattributes (used by the published repository) keeps `lib/berkahsuite/` and the new page `-text`. The form flag `from_pgnsuite` keeps its name.
+- Charter 1.2.
+
 ## [4.16.4-rc2] — 2026-12-15
 
 The suite's adoption of parime's security checks v1.15.1, and shared ConfigTab r9. Replaces rc1 for the VM.

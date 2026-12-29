@@ -72,11 +72,11 @@ if (isset($_POST['reload_lists'])) {
 Html::header(
     PluginIntegrasipamanPlatformMap::getTypeName(1),
     '',
-    \GlpiPlugin\Pgnsuite\Menu::SECTOR,
+    \GlpiPlugin\Berkahsuite\Menu::SECTOR,
     'integrasipaman',
     'provisioning'
 );
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('integrasipaman', 'provisioning');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('integrasipaman', 'provisioning');
 
 $map->showForm((int) ($_GET['id'] ?? 0));
 

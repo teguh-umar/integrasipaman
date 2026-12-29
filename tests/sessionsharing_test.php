@@ -166,7 +166,7 @@ check(str_contains($page, 'PluginIntegrasipamanExporter::sendCsv('), 'through th
 // rule cannot see that; escaping costs nothing).
 check(str_contains($page, "'<td><span class=\"badge ' . htmlescape(\$badge) . '\">'"), 'the status badge class is escaped');
 // v4.6.0: one option, 'session', covering both of the page's in-page tabs.
-check(preg_match("/Menu::SECTOR,\s*'integrasipaman',\s*'session'\s*\);\s*\\\\GlpiPlugin\\\\Pgnsuite\\\\Menu::renderSubNav\('integrasipaman', 'session'\);/", $page) === 1,
+check(preg_match("/Menu::SECTOR,\s*'integrasipaman',\s*'session'\s*\);\s*\\\\GlpiPlugin\\\\Berkahsuite\\\\Menu::renderSubNav\('integrasipaman', 'session'\);/", $page) === 1,
       'it is in the shared sector under the Session option');
 $echoes = preg_match_all("/echo [^;]*\\\$share\['(shared_by|session_asset|session_user|session_id|shared_at|expires_at)'\][^;]*;/", $page, $mm);
 check($echoes >= 5, "every value from JumpServer that is printed is printed through htmlescape() ($echoes places)");

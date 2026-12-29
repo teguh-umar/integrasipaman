@@ -89,11 +89,11 @@ if (($_GET['format'] ?? '') === 'csv') {
 Html::header(
     __('User access', 'integrasipaman'),
     '',
-    \GlpiPlugin\Pgnsuite\Menu::SECTOR,
+    \GlpiPlugin\Berkahsuite\Menu::SECTOR,
     'integrasipaman',
     'useraccess'
 );
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('integrasipaman', 'useraccess');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('integrasipaman', 'useraccess');
 PluginIntegrasipamanAccessIndex::renderTabs('asset');
 
 $self      = Plugin::getWebDir('integrasipaman') . '/front/useraccess.php';

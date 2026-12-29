@@ -374,6 +374,11 @@ class PluginIntegrasipamanEntitlement
                         'username'    => mb_substr((string) ($user['username'] ?? ''), 0, 191),
                         'name'        => mb_substr((string) ($user['name'] ?? ''), 0, 191),
                         'system_role' => mb_substr(implode(', ', $roles), 0, 191),
+                        // 4.17.0, for the Admin users review. An absent is_active
+                        // reads as active: older JumpServers may not send it.
+                        'is_active'    => array_key_exists('is_active', $user) && !$user['is_active'] ? 0 : 1,
+                        'last_login'   => self::sqlDate($user['last_login'] ?? ''),
+                        'date_expired' => self::sqlDate($user['date_expired'] ?? ''),
                         'date_pulled' => $now,
                     ];
                 }

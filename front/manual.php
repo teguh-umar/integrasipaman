@@ -21,11 +21,11 @@ include_once(__DIR__ . '/../inc/manual.class.php');
 Html::header(
     __('Manual', 'integrasipaman'),
     '',
-    \GlpiPlugin\Pgnsuite\Menu::SECTOR,
+    \GlpiPlugin\Berkahsuite\Menu::SECTOR,
     'integrasipaman',
     'manual'
 );
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('integrasipaman', 'manual');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('integrasipaman', 'manual');
 
 echo '<div class="card"><div class="card-body">';
 echo PluginIntegrasipamanManual::body(PluginIntegrasipamanManual::read(), PLUGIN_INTEGRASIPAMAN_VERSION);

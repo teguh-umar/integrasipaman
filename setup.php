@@ -23,7 +23,7 @@
 // row in glpi_plugins. Confirmed by comparison against a working
 // reference plugin on the target instance, which has no such guard.
 
-define('PLUGIN_INTEGRASIPAMAN_VERSION', '4.16.4-rc2');
+define('PLUGIN_INTEGRASIPAMAN_VERSION', '4.17.0-rc1');
 
 // Minimum GLPI version, inclusive
 define('PLUGIN_INTEGRASIPAMAN_MIN_GLPI', '10.0.0');
@@ -187,11 +187,11 @@ function plugin_init_integrasipaman(): void
         // shared loader picks the newest copy among the ACTIVE suite plugins,
         // whichever loads first (suite docs/pgnsuite-r8-loader-design.md), and
         // falls back to this plugin's own copy on any problem. Not the
-        // autoloader: there is no plugins/pgnsuite/ for it to find.
-        require_once __DIR__ . '/lib/pgnsuite/load.php';
-        \GlpiPlugin\Pgnsuite\load('ConfigTab', __DIR__);
-        \GlpiPlugin\Pgnsuite\ConfigTab::register();
-        $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\ConfigTab::HOOK]['integrasipaman'] =
+        // autoloader: there is no plugins/berkahsuite/ for it to find.
+        require_once __DIR__ . '/lib/berkahsuite/load.php';
+        \GlpiPlugin\Berkahsuite\load('ConfigTab', __DIR__);
+        \GlpiPlugin\Berkahsuite\ConfigTab::register();
+        $PLUGIN_HOOKS[\GlpiPlugin\Berkahsuite\ConfigTab::HOOK]['integrasipaman'] =
             'PluginIntegrasipamanConfig::suiteSection';
 
         // Shared "ICT Tools" tab on asset forms (suite contract v1 r1, user
@@ -203,10 +203,10 @@ function plugin_init_integrasipaman(): void
         // This replaces the two 'addtabon' => 'Computer' registrations above.
         // Both sections still gate on their own right inside sections(), so a
         // user with neither sees no tab at all rather than an empty one.
-        \GlpiPlugin\Pgnsuite\load('AssetTab', __DIR__);
+        \GlpiPlugin\Berkahsuite\load('AssetTab', __DIR__);
         include_once(__DIR__ . '/inc/assetsections.class.php');
-        \GlpiPlugin\Pgnsuite\AssetTab::register(PluginIntegrasipamanAssetSections::ITEMTYPES);
-        $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\AssetTab::HOOK]['integrasipaman'] =
+        \GlpiPlugin\Berkahsuite\AssetTab::register(PluginIntegrasipamanAssetSections::ITEMTYPES);
+        $PLUGIN_HOOKS[\GlpiPlugin\Berkahsuite\AssetTab::HOOK]['integrasipaman'] =
             'PluginIntegrasipamanAssetSections::sections';
 
         // Expose a "Configure" link for this plugin under Setup > Plugins.
@@ -229,9 +229,9 @@ function plugin_init_integrasipaman(): void
         // through the shared loader (suite r8). The provider is a
         // string because the shared class calls it by name; see
         // inc/menu.class.php.
-        \GlpiPlugin\Pgnsuite\load('Menu', __DIR__);
-        \GlpiPlugin\Pgnsuite\Menu::register('integrasipaman');
-        $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\Menu::HOOK]['integrasipaman'] =
+        \GlpiPlugin\Berkahsuite\load('Menu', __DIR__);
+        \GlpiPlugin\Berkahsuite\Menu::register('integrasipaman');
+        $PLUGIN_HOOKS[\GlpiPlugin\Berkahsuite\Menu::HOOK]['integrasipaman'] =
             'PluginIntegrasipamanMenu::entry';
 
         // Keep the provisioning queue current. These callbacks only write to
@@ -255,7 +255,7 @@ function plugin_init_integrasipaman(): void
 function plugin_integrasipaman_options(): array
 {
     return [
-        'page' => 'front/pgnsuite.settings.php?section=integrasipaman',
+        'page' => 'front/berkahsuite.settings.php?section=integrasipaman',
     ];
 }
 

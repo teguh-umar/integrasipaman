@@ -1,8 +1,8 @@
-# Suite charter for GLPI plugins
+# Berkah Suite for GLPI: plugin charter
 
-Charter version: 1.0 (2026-11-22)
+Charter version: 1.2 (2026-12-16: shared library renamed to `lib/berkahsuite/`, shared r10)
 
-This charter is the single reference for every plugin of this GLPI suite. Each plugin repository
+This charter is the single reference for every plugin of Berkah Suite for GLPI. Each plugin repository
 carries a byte-identical copy of this file. To change a rule, change the canonical copy and ship it
 to every plugin in its next release.
 
@@ -76,9 +76,12 @@ attack to it:
 
 ## 8. Shared library
 
-- Shared code lives in `lib/pgnsuite/` (menu sector, configuration tab, asset tab, settings page).
-  Each copy is byte-identical to the canonical copy; tests, the self-check and the release check pin
-  its SHA-256.
+- Shared code lives in `lib/berkahsuite/` (menu sector, configuration tab, asset tab, loader) and
+  `front/berkahsuite.settings.php`. Each copy is byte-identical to the canonical copy; tests, the
+  self-check and the release check pin its SHA-256 (`install/berkahsuite.sha256`).
+- During the transition from the old name, `lib/pgnsuite/` holds only the bridge files and
+  `front/pgnsuite.settings.php` the old-address page, both also canonical copies. They are removed
+  in the cleanup release.
 - Shared files are marked `-text` in `.gitattributes`, so no tool changes their line endings.
 - Every plugin appears under the common menu sector **ICT Tools**. Settings are under
   **Setup > ICT Tools** or the plugin's configuration page.

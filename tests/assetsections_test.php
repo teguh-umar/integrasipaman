@@ -165,14 +165,14 @@ check(str_contains($setup_code, 'AssetTab::register(PluginIntegrasipamanAssetSec
       'setup.php registers AssetTab for this plugin itemtypes');
 check(str_contains($setup_code, "'PluginIntegrasipamanAssetSections::sections'"),
       'setup.php points the AssetTab hook at the provider');
-check(str_contains($setup_code, 'require_once __DIR__ . \'/lib/pgnsuite/load.php\''),
+check(str_contains($setup_code, 'require_once __DIR__ . \'/lib/berkahsuite/load.php\''),
       'setup.php requires the shared loader (suite r8)');
-check(str_contains($setup_code, '\GlpiPlugin\Pgnsuite\load(\'AssetTab\', __DIR__)'),
+check(str_contains($setup_code, '\GlpiPlugin\Berkahsuite\load(\'AssetTab\', __DIR__)'),
       'setup.php loads AssetTab through the shared loader, which picks the newest active copy');
 
 // --- the shipped canonical file -------------------------------------------
-$asset_tab = __DIR__ . '/../lib/pgnsuite/AssetTab.php';
-check(is_file($asset_tab), 'lib/pgnsuite/AssetTab.php ships with the plugin');
+$asset_tab = __DIR__ . '/../lib/berkahsuite/AssetTab.php';
+check(is_file($asset_tab), 'lib/berkahsuite/AssetTab.php ships with the plugin');
 $bytes = (string) file_get_contents($asset_tab);
 check(strtoupper(hash('sha256', $bytes)) === 'CB2C677EC3097EE5D331AAD91601E30D44DE07B326A5A317E82CDEF966A1D83A',
       'the shipped AssetTab is byte-identical to canonical r3');

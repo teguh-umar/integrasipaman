@@ -115,11 +115,11 @@ Html::header(
         ? __('Command Audit Report', 'integrasipaman')
         : __('JumpServer PBI Insights', 'integrasipaman'),
     '',
-    \GlpiPlugin\Pgnsuite\Menu::SECTOR,
+    \GlpiPlugin\Berkahsuite\Menu::SECTOR,
     'integrasipaman',
     $tab
 );
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('integrasipaman', $tab);
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('integrasipaman', $tab);
 
 // No tab bar of its own any more: the sub-nav above lists both tabs next to
 // the plugin's other pages, and a second bar under it would repeat them.

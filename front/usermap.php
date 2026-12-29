@@ -20,11 +20,11 @@ Session::checkRight(PluginIntegrasipamanProfile::RIGHT_CONFIG, READ);
 Html::header(
     PluginIntegrasipamanUserMap::getTypeName(2),
     '',
-    \GlpiPlugin\Pgnsuite\Menu::SECTOR,
+    \GlpiPlugin\Berkahsuite\Menu::SECTOR,
     'integrasipaman',
     'correlation'
 );
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('integrasipaman', 'correlation');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('integrasipaman', 'correlation');
 
 Search::show('PluginIntegrasipamanUserMap');
 

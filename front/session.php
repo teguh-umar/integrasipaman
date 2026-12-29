@@ -146,7 +146,7 @@ if ($tab === 'sharing' && ($_GET['format'] ?? '') === 'csv') {
 }
 
 // Both tabs sit under ONE menu option, 'session'. The suite sub-nav has no
-// second level, and lib/pgnsuite/Menu.php is byte-identical across every
+// second level, and lib/berkahsuite/Menu.php is byte-identical across every
 // plugin, so giving it one for this page alone would force six other owners
 // to re-ship it (orchestrator ruling, 2026-10-22). The nesting lives inside
 // this page instead.
@@ -157,11 +157,11 @@ $page_title = $tab === 'log'
 Html::header(
     $page_title,
     '',
-    \GlpiPlugin\Pgnsuite\Menu::SECTOR,
+    \GlpiPlugin\Berkahsuite\Menu::SECTOR,
     'integrasipaman',
     'session'
 );
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('integrasipaman', 'session');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('integrasipaman', 'session');
 
 $self = Plugin::getWebDir('integrasipaman') . '/front/sessionsharing.php';
 

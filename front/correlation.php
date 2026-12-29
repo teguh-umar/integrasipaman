@@ -46,11 +46,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['reresolve'
 Html::header(
     __('JumpServer correlation', 'integrasipaman'),
     '',
-    \GlpiPlugin\Pgnsuite\Menu::SECTOR,
+    \GlpiPlugin\Berkahsuite\Menu::SECTOR,
     'integrasipaman',
     'correlation'
 );
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('integrasipaman', 'correlation');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('integrasipaman', 'correlation');
 
 global $DB;
 

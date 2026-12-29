@@ -28,11 +28,11 @@ if (isset($_POST['update'])) {
 Html::header(
     PluginIntegrasipamanAssetMap::getTypeName(1),
     '',
-    \GlpiPlugin\Pgnsuite\Menu::SECTOR,
+    \GlpiPlugin\Berkahsuite\Menu::SECTOR,
     'integrasipaman',
     'correlation'
 );
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('integrasipaman', 'correlation');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('integrasipaman', 'correlation');
 
 // v4.0.0: the row, not just the right. check() also verifies the row's
 // entity, now that the table has one; without it this page would open any

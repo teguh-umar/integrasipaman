@@ -25,11 +25,11 @@ include_once(__DIR__ . '/../inc/accessindex.class.php');
 Html::header(
     __('User access', 'integrasipaman'),
     '',
-    \GlpiPlugin\Pgnsuite\Menu::SECTOR,
+    \GlpiPlugin\Berkahsuite\Menu::SECTOR,
     'integrasipaman',
     'useraccess'
 );
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('integrasipaman', 'useraccess');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('integrasipaman', 'useraccess');
 
 PluginIntegrasipamanAccessIndex::renderTabs('group');
 PluginIntegrasipamanAccessIndex::renderMembershipBanner(PluginIntegrasipamanAccessReport::membershipState());

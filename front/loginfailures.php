@@ -72,11 +72,11 @@ if (($_GET['format'] ?? '') === 'csv') {
 Html::header(
     __('Login failures', 'integrasipaman'),
     '',
-    \GlpiPlugin\Pgnsuite\Menu::SECTOR,
+    \GlpiPlugin\Berkahsuite\Menu::SECTOR,
     'integrasipaman',
     'loginfailures'
 );
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('integrasipaman', 'loginfailures');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('integrasipaman', 'loginfailures');
 
 $self      = Plugin::getWebDir('integrasipaman') . '/front/loginfailures.php';
 $locked    = count(array_filter($items, static fn (array $i): bool => $i['locked']));

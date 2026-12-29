@@ -5,13 +5,13 @@
  * JumpServer Integration Dashboard plugin for GLPI
  * -------------------------------------------------------------------------
  * This plugin's entry in the shared suite sidebar menu (hub §5,
- * lib/pgnsuite/Menu.php; v3.9.0). Until 3.8.x the plugin had its own
+ * lib/berkahsuite/Menu.php; v3.9.0). Until 3.8.x the plugin had its own
  * top-level sector, 'integrasipaman'; the suite now shows one sector with one
  * entry per plugin.
  *
  * Wired in plugin_init_integrasipaman() via
- *   \GlpiPlugin\Pgnsuite\Menu::register('integrasipaman');
- *   $PLUGIN_HOOKS[\GlpiPlugin\Pgnsuite\Menu::HOOK]['integrasipaman'] =
+ *   \GlpiPlugin\Berkahsuite\Menu::register('integrasipaman');
+ *   $PLUGIN_HOOKS[\GlpiPlugin\Berkahsuite\Menu::HOOK]['integrasipaman'] =
  *       'PluginIntegrasipamanMenu::entry';
  *
  * The sidebar shows only the entry. Its `options` are the plugin's pages:
@@ -63,7 +63,7 @@ class PluginIntegrasipamanMenu extends CommonGLPI
     }
 
     /**
-     * Provider for \GlpiPlugin\Pgnsuite\Menu::HOOK.
+     * Provider for \GlpiPlugin\Berkahsuite\Menu::HOOK.
      *
      * Returning null hides the entry, which is what a user without any
      * plugin right gets - every page below would only deny them anyway.
@@ -118,12 +118,20 @@ class PluginIntegrasipamanMenu extends CommonGLPI
                 'icon'  => 'ti ti-lock-exclamation',
                 'links' => ['search' => self::BASE . '/loginfailures.php'],
             ];
+            // 4.17.0: who is treated as a JumpServer admin, why, and the
+            // reviewer's decision per account (periodic access review).
+            $options['adminreview'] = [
+                'title' => __('Admin users review', 'integrasipaman'),
+                'page'  => self::BASE . '/adminreview.php',
+                'icon'  => 'ti ti-user-shield',
+                'links' => ['search' => self::BASE . '/adminreview.php'],
+            ];
             // 4.2.0: who shared a session, with whom. Same right as the report.
             // 4.6.0: renamed from 'sessionsharing' to 'session' and widened -
             // the page now carries two in-page tabs, "Log Session" (the
             // terminal sessions) and "Session Sharing" (what it used to be).
             // The nesting is inside the page because the suite sub-nav has no
-            // second level and lib/pgnsuite/Menu.php is shared byte-for-byte
+            // second level and lib/berkahsuite/Menu.php is shared byte-for-byte
             // with every other plugin (orchestrator ruling, 2026-10-22).
             // 4.7.0: session.php, not sessionsharing.php - the Log Session
             // tab is a Search over PluginIntegrasipamanSession, and core

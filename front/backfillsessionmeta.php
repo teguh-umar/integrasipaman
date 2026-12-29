@@ -35,11 +35,11 @@ Session::checkRight(PluginIntegrasipamanProfile::RIGHT_CONFIG, UPDATE);
 Html::header(
     __('JumpServer Session Metadata Backfill', 'integrasipaman'),
     '',
-    \GlpiPlugin\Pgnsuite\Menu::SECTOR,
+    \GlpiPlugin\Berkahsuite\Menu::SECTOR,
     'integrasipaman',
     'setup'
 );
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('integrasipaman', 'setup');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('integrasipaman', 'setup');
 
 // Refresh the JumpServer of the entity the admin is working in, exactly as
 // the other two one-shots do. With several connections and none chosen, the

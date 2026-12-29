@@ -917,6 +917,9 @@ function plugin_integrasipaman_install(): bool
             `username` VARCHAR(191) NOT NULL DEFAULT '',
             `name` VARCHAR(191) NOT NULL DEFAULT '',
             `system_role` VARCHAR(191) NOT NULL DEFAULT '',
+            `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+            `last_login` TIMESTAMP NULL DEFAULT NULL,
+            `date_expired` TIMESTAMP NULL DEFAULT NULL,
             `date_pulled` TIMESTAMP NULL DEFAULT NULL,
             `plugin_jumpserver_connections_id` INT {$default_key_sign} NOT NULL DEFAULT 0,
             `entities_id` INT {$default_key_sign} NOT NULL DEFAULT 0,
@@ -927,6 +930,52 @@ function plugin_integrasipaman_install(): bool
 
         if (!$DB->doQuery($query)) {
             trigger_error(sprintf('Unable to create table %s: %s', $jmsusers_table, $DB->error()), E_USER_WARNING);
+            return false;
+        }
+    }
+
+    // 4.17.0: three more fields of the same user pull, for the Admin users
+    // review (disabled / expired in JumpServer, a real last login). TIMESTAMP:
+    // Entitlement::sqlDate() turns JumpServer's far-future "never expires"
+    // into NULL before it is stored (see tests/schema_conventions_test.php).
+    foreach ([
+        'is_active'    => "TINYINT(1) NOT NULL DEFAULT 1 AFTER `system_role`",
+        'last_login'   => "TIMESTAMP NULL DEFAULT NULL AFTER `is_active`",
+        'date_expired' => "TIMESTAMP NULL DEFAULT NULL AFTER `last_login`",
+    ] as $jms_col => $jms_def) {
+        if (!$DB->fieldExists($jmsusers_table, $jms_col, false)
+            && !$DB->doQuery("ALTER TABLE `$jmsusers_table` ADD COLUMN `$jms_col` $jms_def")) {
+            trigger_error("Unable to add $jmsusers_table.$jms_col: " . $DB->error(), E_USER_WARNING);
+            return false;
+        }
+    }
+
+    // 4.17.0: Admin users review decisions, append-only (every earlier
+    // decision stays as evidence; the latest per JumpServer user counts).
+    // `plugin_jumpserver_connections_id` spelled literally, as above.
+    $adminreviews_table = 'glpi_plugin_jumpserver_adminreviews';
+    if (!$DB->tableExists($adminreviews_table)) {
+        $default_charset   = DBConnection::getDefaultCharset();
+        $default_collation = DBConnection::getDefaultCollation();
+        $default_key_sign  = DBConnection::getDefaultPrimaryKeySignOption();
+
+        $query = "CREATE TABLE `$adminreviews_table` (
+            `id` INT {$default_key_sign} NOT NULL AUTO_INCREMENT,
+            `plugin_jumpserver_connections_id` INT {$default_key_sign} NOT NULL DEFAULT 0,
+            `entities_id` INT {$default_key_sign} NOT NULL DEFAULT 0,
+            `jms_user` VARCHAR(191) NOT NULL DEFAULT '',
+            `decision` VARCHAR(16) NOT NULL DEFAULT '',
+            `comment` TEXT,
+            `users_id` INT {$default_key_sign} NOT NULL DEFAULT 0,
+            `date_creation` TIMESTAMP NULL DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            KEY `connection_user` (`plugin_jumpserver_connections_id`, `jms_user`),
+            KEY `entities_id` (`entities_id`),
+            KEY `users_id` (`users_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET={$default_charset} COLLATE={$default_collation}";
+
+        if (!$DB->doQuery($query)) {
+            trigger_error(sprintf('Unable to create table %s: %s', $adminreviews_table, $DB->error()), E_USER_WARNING);
             return false;
         }
     }
@@ -1711,6 +1760,7 @@ function plugin_integrasipaman_uninstall(): bool
     // Every table, the connections (credentials) included.
     $tables = [
         'glpi_plugin_jumpserver_accessgroups',
+        'glpi_plugin_jumpserver_adminreviews',
         'glpi_plugin_jumpserver_accessusers',
         'glpi_plugin_jumpserver_assetmap',
         'glpi_plugin_jumpserver_assetperms',

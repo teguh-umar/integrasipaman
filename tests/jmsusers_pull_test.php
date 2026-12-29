@@ -113,6 +113,21 @@ check($n === 2 && count($ins) === 2, 'a user with no roles is kept');
 check(($ins[0]['r']['system_role'] ?? null) === 'System Admin, System Auditor', 'several roles are joined with ", "');
 check(($ins[1]['r']['system_role'] ?? null) === '', 'no roles gives system_role === ""');
 
+// --- 4.17.0: is_active, last_login, date_expired (Admin users review) ----------
+[$n, $del, $ins] = run([[
+    ['id' => 'U5', 'username' => 'erin', 'is_active' => false, 'last_login' => '2026-12-20T08:00:00Z', 'date_expired' => '2026-12-01T00:00:00Z'],
+    ['id' => 'U6', 'username' => 'fred', 'is_active' => true, 'last_login' => null, 'date_expired' => '2096-01-01T00:00:00Z'],
+    ['id' => 'U7', 'username' => 'gina'],
+]]);
+check($n === 3, 'three users stored');
+check(($ins[0]['r']['is_active'] ?? null) === 0 && ($ins[1]['r']['is_active'] ?? null) === 1 && ($ins[2]['r']['is_active'] ?? null) === 1,
+      'is_active: false is 0; true and absent (older JumpServer) are 1');
+check(($ins[0]['r']['last_login'] ?? null) === date('Y-m-d H:i:s', strtotime('2026-12-20T08:00:00Z')) && array_key_exists('last_login', $ins[1]['r']) && $ins[1]['r']['last_login'] === null,
+      'last_login is a SQL time, null when JumpServer has none');
+check(($ins[0]['r']['date_expired'] ?? null) === date('Y-m-d H:i:s', strtotime('2026-12-01T00:00:00Z')), 'an expiry date in range is stored');
+check(array_key_exists('date_expired', $ins[1]['r']) && $ins[1]['r']['date_expired'] === null,
+      'the far-future "never expires" date is stored as NULL (TIMESTAMP range)');
+
 // --- failed page -------------------------------------------------------------
 [$n, $del, $ins] = run([[['id' => 'U1', 'username' => 'alice']]], true);
 check($n === -1 && count($del) === 0 && count($ins) === 0, 'a failed page returns -1 with no DELETE and no INSERT');

@@ -21,11 +21,11 @@ include_once(__DIR__ . '/../inc/pamanlists.class.php');
 Html::header(
     PluginIntegrasipamanPlatformMap::getTypeName(2),
     '',
-    \GlpiPlugin\Pgnsuite\Menu::SECTOR,
+    \GlpiPlugin\Berkahsuite\Menu::SECTOR,
     'integrasipaman',
     'provisioning'
 );
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('integrasipaman', 'provisioning');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('integrasipaman', 'provisioning');
 
 // v4.14.0: GLPI draws "+ Add" from the menu entry, and this page sits under
 // "provisioning", which declares none - so the list had no way to add a row.

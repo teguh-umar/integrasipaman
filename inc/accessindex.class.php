@@ -464,7 +464,7 @@ class PluginIntegrasipamanAccessIndex
      * The three sub-tabs, inside the one 'useraccess' menu option.
      *
      * Nested in the page as front/session.php does: the suite sub-nav has no
-     * second level, and lib/pgnsuite/Menu.php is shared byte-for-byte.
+     * second level, and lib/berkahsuite/Menu.php is shared byte-for-byte.
      */
     public static function renderTabs(string $active): void
     {

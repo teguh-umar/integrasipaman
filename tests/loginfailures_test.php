@@ -158,7 +158,7 @@ $page = file_get_contents(__DIR__ . '/../front/loginfailures.php');
 check(str_contains($page, 'PluginIntegrasipamanProfile::RIGHT_REPORT, READ'), 'the page needs the report right');
 check(strpos($page, "=== 'csv'") < strpos($page, 'Html::header('), 'the CSV is sent before any HTML, from the same list');
 check(str_contains($page, 'PluginIntegrasipamanExporter::sendCsv('), 'through the exporter that neutralises spreadsheet formulas');
-check(preg_match("/Menu::SECTOR,\s*'integrasipaman',\s*'loginfailures'\s*\);\s*\\\\GlpiPlugin\\\\Pgnsuite\\\\Menu::renderSubNav\('integrasipaman', 'loginfailures'\);/", $page) === 1,
+check(preg_match("/Menu::SECTOR,\s*'integrasipaman',\s*'loginfailures'\s*\);\s*\\\\GlpiPlugin\\\\Berkahsuite\\\\Menu::renderSubNav\('integrasipaman', 'loginfailures'\);/", $page) === 1,
       'it is in the shared sector with its own sub-nav entry');
 $bare = preg_match_all("/echo[^;]*\\\$(item|account|reason)\['(at|username|ip|city|reason|last|backend|mfa)'\]\s*\./", str_replace('htmlescape($', 'ESC($', $page));
 check($bare === 0, 'no value from JumpServer is concatenated into HTML without htmlescape()');

@@ -234,11 +234,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && isset($_POST['remove']))
 Html::header(
     __('Asset provisioning', 'integrasipaman'),
     '',
-    \GlpiPlugin\Pgnsuite\Menu::SECTOR,
+    \GlpiPlugin\Berkahsuite\Menu::SECTOR,
     'integrasipaman',
     'provisioning'
 );
-\GlpiPlugin\Pgnsuite\Menu::renderSubNav('integrasipaman', 'provisioning');
+\GlpiPlugin\Berkahsuite\Menu::renderSubNav('integrasipaman', 'provisioning');
 
 echo '<div class="card"><div class="card-body">';
 

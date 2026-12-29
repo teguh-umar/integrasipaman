@@ -27,3 +27,6 @@ lib/pgnsuite/load.php -text
 # Setup > General into its own Setup entry, and every plugin ships the same
 # controller for it. Byte-identical for the same reason as the classes.
 front/pgnsuite.settings.php -text
+# Berkah Suite shared copies (r10), byte-identical to shared/berkahsuite
+lib/berkahsuite/*.php -text
+front/berkahsuite.settings.php -text

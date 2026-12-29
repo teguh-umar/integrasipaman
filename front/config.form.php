@@ -34,7 +34,7 @@ if (isset($_GET['select_connection'])) {
         : (int) $_GET['select_connection'];
 
     if (!empty($_GET['_from_pgnsuite'])) {
-        Html::redirect(\GlpiPlugin\Pgnsuite\ConfigTab::getReturnUrl('integrasipaman'));
+        Html::redirect(\GlpiPlugin\Berkahsuite\ConfigTab::getReturnUrl('integrasipaman'));
     }
     Html::redirect(Plugin::getWebDir('integrasipaman') . '/front/config.form.php');
 }
@@ -281,7 +281,7 @@ if (isset($_POST['update'])) {
             trigger_error('config: post-save correlation resolve failed: ' . $e->getMessage(), E_USER_WARNING);
         }
         if (!empty($_POST['_from_pgnsuite'])) {
-            Html::redirect(\GlpiPlugin\Pgnsuite\ConfigTab::getReturnUrl('integrasipaman'));
+            Html::redirect(\GlpiPlugin\Berkahsuite\ConfigTab::getReturnUrl('integrasipaman'));
         }
         Html::back();
     }
@@ -500,7 +500,7 @@ if (isset($_POST['update'])) {
     // to the tab. Redirecting unconditionally would send a plugin-right-only
     // admin to Setup > General, which they cannot open.
     if (!empty($_POST['_from_pgnsuite'])) {
-        Html::redirect(\GlpiPlugin\Pgnsuite\ConfigTab::getReturnUrl('integrasipaman'));
+        Html::redirect(\GlpiPlugin\Berkahsuite\ConfigTab::getReturnUrl('integrasipaman'));
     }
 
     Html::back();
@@ -509,17 +509,17 @@ if (isset($_POST['update'])) {
     // open Setup > General; this page stays reachable by URL for admins who
     // hold only the plugin right.
     if (Session::haveRight('config', READ)) {
-        Html::redirect(\GlpiPlugin\Pgnsuite\ConfigTab::getReturnUrl('integrasipaman'));
+        Html::redirect(\GlpiPlugin\Berkahsuite\ConfigTab::getReturnUrl('integrasipaman'));
     }
 
     Html::header(
         PluginIntegrasipamanConfig::getTypeName(),
         '',
-        \GlpiPlugin\Pgnsuite\Menu::SECTOR,
+        \GlpiPlugin\Berkahsuite\Menu::SECTOR,
         'integrasipaman',
         'setup'
     );
-    \GlpiPlugin\Pgnsuite\Menu::renderSubNav('integrasipaman', 'setup');
+    \GlpiPlugin\Berkahsuite\Menu::renderSubNav('integrasipaman', 'setup');
 
     $config = new PluginIntegrasipamanConfig();
     $config->showFormConfig();

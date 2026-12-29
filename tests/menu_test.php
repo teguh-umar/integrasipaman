@@ -2,7 +2,7 @@
 // Standalone. Run: C:\php\php.exe glpi/plugins/integrasipaman/tests/menu_test.php
 //
 // v3.9.0 moved the plugin from its own sidebar sector to one entry in the
-// shared suite menu (lib/pgnsuite/Menu.php). That path is a stack of silent
+// shared suite menu (lib/berkahsuite/Menu.php). That path is a stack of silent
 // failure modes: the shared class drops an entry or option without a 'title'
 // or 'page' with no error, a front controller naming an option key that does
 // not exist just fails to highlight anything, and a controller left in the old
@@ -79,8 +79,8 @@ check(!method_exists($M, 'getMenuContent'),
       'the old sector getMenuContent() is gone - nothing registers this class as a sector');
 
 $options = $entry['options'] ?? [];
-check(array_keys($options) === ['insights', 'report', 'useraccess', 'loginfailures', 'session', 'setup', 'manual'],
-      'read-only user gets insights / report / user access / loginfailures / session / setup, in that order');
+check(array_keys($options) === ['insights', 'report', 'useraccess', 'loginfailures', 'adminreview', 'session', 'setup', 'manual'],
+      'read-only user gets insights / report / user access / loginfailures / adminreview / session / setup, in that order');
 check(!isset($options['activity']),
       'Activity Log is not a menu option - front/export.php renders no GLPI chrome');
 check(!isset($options['correlation']),
@@ -107,7 +107,7 @@ foreach ($options as $key => $option) {
 // this same $options_rw.
 grant(READ | UPDATE, READ, READ);
 $options_rw = $M::entry()['options'];
-check(array_keys($options_rw) === ['insights', 'report', 'useraccess', 'loginfailures', 'session', 'correlation', 'provisioning', 'setup', 'manual'],
+check(array_keys($options_rw) === ['insights', 'report', 'useraccess', 'loginfailures', 'adminreview', 'session', 'correlation', 'provisioning', 'setup', 'manual'],
       'full rights -> the eight pages: the old ones plus user access after the report');
 check($options_rw['useraccess']['page'] === $BASE . '/useraccess.php',
       'the user access option points at the Phase 1 report');
@@ -140,7 +140,7 @@ check($M::entry() === null, 'no right at all -> entry hidden');
 grant(0, READ);
 $entry = $M::entry();
 check(is_array($entry), 'reports-only -> entry still returned');
-check(array_keys($entry['options']) === ['insights', 'report', 'useraccess', 'loginfailures', 'session', 'manual'],
+check(array_keys($entry['options']) === ['insights', 'report', 'useraccess', 'loginfailures', 'adminreview', 'session', 'manual'],
       'reports-only sees insights + report + user access + Session, and not Setup / correlation / provisioning');
 
 // --- config-only: settings without the audit detail -------------------------
@@ -153,10 +153,10 @@ check($entry['page'] === $BASE . '/config.form.php', 'and the entry opens Setup'
 
 // --- wiring in setup.php ---------------------------------------------------
 $setup = (string) file_get_contents(__DIR__ . '/../setup.php');
-check(str_contains($setup, "require_once __DIR__ . '/lib/pgnsuite/load.php';")
-      && str_contains($setup, "\\GlpiPlugin\\Pgnsuite\\load('Menu', __DIR__);"),
+check(str_contains($setup, "require_once __DIR__ . '/lib/berkahsuite/load.php';")
+      && str_contains($setup, "\\GlpiPlugin\\Berkahsuite\\load('Menu', __DIR__);"),
       'the shared Menu is loaded through the shared loader (suite r8: newest active copy wins)');
-check(str_contains($setup, "\\GlpiPlugin\\Pgnsuite\\Menu::register('integrasipaman');"),
+check(str_contains($setup, "\\GlpiPlugin\\Berkahsuite\\Menu::register('integrasipaman');"),
       'the shared Menu is registered for integrasipaman');
 check(preg_match("/Menu::HOOK\]\['integrasipaman'\]\s*=\s*'PluginIntegrasipamanMenu::entry';/", $setup) === 1,
       'the entry provider is hooked as a "Class::method" string');
@@ -164,7 +164,7 @@ check(!str_contains($setup, "'integrasipaman' => [PluginIntegrasipamanMenu::clas
       'the old own sector is no longer registered');
 check(preg_match("/'author'\s*=>\s*'Teguh DHAMAR',/", $setup) === 1 && !str_contains($setup, "'ICT'"),
       "author is 'Teguh DHAMAR' (suite decision 2026-11-22)");
-check(str_contains($setup, "'page' => 'front/pgnsuite.settings.php?section=integrasipaman',"),
+check(str_contains($setup, "'page' => 'front/berkahsuite.settings.php?section=integrasipaman',"),
       'the Setup > Plugins wrench opens the integrasipaman section of the suite settings (4.11.1)');
 
 // --- every front controller is in the shared sector ------------------------
@@ -180,8 +180,8 @@ foreach (glob($front . '/*.php') as $file) {
         continue;   // export.php / reportexport.php / groupmembers.php render no GLPI chrome
     }
     $ok = preg_match(
-        "/Html::header\([^;]*''\s*,\s*\\\\GlpiPlugin\\\\Pgnsuite\\\\Menu::SECTOR,\s*'integrasipaman',\s*(\\\$tab|'[a-z]+')\s*\);\s*"
-        . "\\\\GlpiPlugin\\\\Pgnsuite\\\\Menu::renderSubNav\('integrasipaman', (\\\$tab|'[a-z]+')\);/",
+        "/Html::header\([^;]*''\s*,\s*\\\\GlpiPlugin\\\\Berkahsuite\\\\Menu::SECTOR,\s*'integrasipaman',\s*(\\\$tab|'[a-z]+')\s*\);\s*"
+        . "\\\\GlpiPlugin\\\\Berkahsuite\\\\Menu::renderSubNav\('integrasipaman', (\\\$tab|'[a-z]+')\);/",
         $src,
         $m
     );
@@ -205,8 +205,9 @@ foreach (glob($front . '/*.php') as $file) {
 // 21 since v4.11.0: front/accessuser.php and front/accessgroup.php, the User
 // and Group sub-tabs, under that same 'useraccess' option. (The members
 // pop-up, front/groupmembers.php, is an AJAX fragment and renders no chrome.)
-check(count($used) > 0 && array_sum(array_map('count', $used)) === 22,
-      'all 22 chrome-rendering front controllers were found (4.15.0: manual.php)');
+// 23 since 4.17.0: front/adminreview.php, the Admin users review.
+check(count($used) > 0 && array_sum(array_map('count', $used)) === 23,
+      'all 23 chrome-rendering front controllers were found (4.17.0: adminreview.php)');
 foreach ($used as $key => $files) {
     if ($key === '$tab') {
         continue;
@@ -223,10 +224,10 @@ check(($used['$tab'] ?? []) === ['pbi.php'] && isset($options_rw['insights'], $o
 // first on production (lowest glpi_plugins.id), so its load.php decides which
 // copy of each class the whole suite runs (suite r8).
 $expected = [
-    'Menu.php'      => '23CCF1DA53AE22EF911D00527D05173CAF05493615795501798CFE6FEBC9C83E',   // r3
-    'ConfigTab.php' => 'C57CBDD5DA7EAC46643505AEEFE881B2FF36973FE9608D08148BB71637177AD9',   // r9
-    'AssetTab.php'  => 'CB2C677EC3097EE5D331AAD91601E30D44DE07B326A5A317E82CDEF966A1D83A',   // r3
-    'load.php'      => 'C8321E0ACC1FA83BDADC086B6404D15959547405694A9B751064E7C2E674B22E',   // loader r1
+    'Menu.php'      => 'A5F616F707585C7C4FB5E3C882FC7DA9E5CFE9ECE45CD0636AF6E2198FBB6046',   // r4 (Berkah Suite r10)
+    'ConfigTab.php' => 'A7BA0B8B46BDBF5565A716FD68B22C23242367428E1CB64EB8D85E42D031AFA6',   // r10
+    'AssetTab.php'  => '86224E2B5F67BA3BCEC8C00F8226DB3DB7711C07B8EBC6B87FE4C3837C97E2B9',   // r4
+    'load.php'      => '5CFA6D0706840F7E134DEB74B7FB8D75F6B3D83AEBB42400F42CDED8AD4991C3',   // loader r2
 ];
 // Found by walking up from the plugin root, because the plugin is checked out
 // two ways: inside the monorepo (four levels down) and at the root of its own
@@ -244,33 +245,33 @@ for ($dir = __DIR__ . '/..', $up = 0; $up < 5; $up++, $dir .= '/..') {
 check($attr !== '', 'a .gitattributes was found above the plugin root');
 
 foreach ($expected as $file => $sha) {
-    $path   = __DIR__ . '/../lib/pgnsuite/' . $file;
+    $path   = __DIR__ . '/../lib/berkahsuite/' . $file;
     $actual = is_file($path) ? strtoupper(hash_file('sha256', $path)) : 'missing';
-    check($actual === $sha, "lib/pgnsuite/$file is the canonical revision (got $actual)");
-    check(str_contains($attr, "lib/pgnsuite/$file -text"),
-          "lib/pgnsuite/$file is kept byte-exact by .gitattributes");
+    check($actual === $sha, "lib/berkahsuite/$file is the canonical revision (got $actual)");
+    check(str_contains($attr, 'lib/berkahsuite/*.php -text'),
+          "lib/berkahsuite/$file is kept byte-exact by .gitattributes");
 }
 // The settings page's own controller is shared too, from r5 on. It carries no
 // logic - it includes core and calls ConfigTab::displayPage() - but it is what
 // ConfigTab::pagePath() looks for in every active plugin, so a plugin that
 // ships a different one hands the suite a different page.
-$page = __DIR__ . '/../front/pgnsuite.settings.php';
+$page = __DIR__ . '/../front/berkahsuite.settings.php';
 $page_sha = is_file($page) ? strtoupper(hash_file('sha256', $page)) : 'missing';
-check($page_sha === 'A42E585051AA027BF973EC5ED8292E3CFAFCAEFADCA22496FFA325D4B60ED2CA',
-      "front/pgnsuite.settings.php is the canonical revision (got $page_sha)");
-check(str_contains($attr, 'front/pgnsuite.settings.php -text'),
-      'front/pgnsuite.settings.php is kept byte-exact by .gitattributes');
+check($page_sha === '4BFCA9411E4780F2DB5EDEC5AE7557193EE44596178BADDA334C63CAE50C7013',
+      "front/berkahsuite.settings.php is the canonical revision (got $page_sha)");
+check(str_contains($attr, 'front/berkahsuite.settings.php -text'),
+      'front/berkahsuite.settings.php is kept byte-exact by .gitattributes');
 
 // r5 reaches the page through Setup, not through a tab on Setup > General.
 // register() is still the only call a plugin makes, so this is what proves the
 // plugin is on r5 rather than silently still shipping r4.
-$configtab = (string) file_get_contents(__DIR__ . '/../lib/pgnsuite/ConfigTab.php');
+$configtab = (string) file_get_contents(__DIR__ . '/../lib/berkahsuite/ConfigTab.php');
 check(str_contains($configtab, 'public static function displayPage(): void')
       && str_contains($configtab, 'public static function getMenuContent()'),
       'the shipped ConfigTab is the Setup-entry revision (r5)');
 check(!str_contains($configtab, 'displayTabContentForItem'),
       'and no longer renders itself as a tab on Setup > General');
-check(str_contains($configtab, "PAGE_FILE = 'front/pgnsuite.settings.php'"),
+check(str_contains($configtab, "PAGE_FILE = 'front/berkahsuite.settings.php'"),
       'r5 looks for exactly the controller this plugin ships');
 
 

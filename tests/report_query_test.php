@@ -2,6 +2,9 @@
 // Standalone. Run: C:\php\php.exe glpi/plugins/integrasipaman/tests/report_query_test.php
 error_reporting(E_ALL & ~E_DEPRECATED);
 define('GLPI_ROOT', __DIR__);
+// Pinned: fixtures here mix UTC API times with local literals, so the result
+// must not depend on the php.ini date.timezone of the machine running it.
+date_default_timezone_set('UTC');
 
 if (!function_exists('mb_substr'))     { function mb_substr($s, $o, $l = null, $e = null) { return $l === null ? substr((string) $s, $o) : substr((string) $s, $o, $l); } }
 if (!function_exists('mb_strtolower')) { function mb_strtolower($s, $e = null) { return strtolower((string) $s); } }

@@ -126,6 +126,14 @@ class PluginIntegrasipamanMenu extends CommonGLPI
                 'icon'  => 'ti ti-user-shield',
                 'links' => ['search' => self::BASE . '/adminreview.php'],
             ];
+            // 4.18.0: JumpServer users and accounts as two CSV files for
+            // grcmanager's Privileged accounts page (source PAM).
+            $options['vaultexport'] = [
+                'title' => __('Vault export', 'integrasipaman'),
+                'page'  => self::BASE . '/vaultexport.php',
+                'icon'  => 'ti ti-lock-share',
+                'links' => ['search' => self::BASE . '/vaultexport.php'],
+            ];
             // 4.2.0: who shared a session, with whom. Same right as the report.
             // 4.6.0: renamed from 'sessionsharing' to 'session' and widened -
             // the page now carries two in-page tabs, "Log Session" (the

@@ -950,6 +950,56 @@ function plugin_integrasipaman_install(): bool
         }
     }
 
+    // 4.18.0: two more fields of the same user pull, for the vault export
+    // (grcmanager keys vault members by email; mfa_level -1 = not sent).
+    foreach ([
+        'email'     => "VARCHAR(255) NOT NULL DEFAULT '' AFTER `date_expired`",
+        'mfa_level' => "TINYINT NOT NULL DEFAULT -1 AFTER `email`",
+    ] as $jms_col => $jms_def) {
+        if (!$DB->fieldExists($jmsusers_table, $jms_col, false)
+            && !$DB->doQuery("ALTER TABLE `$jmsusers_table` ADD COLUMN `$jms_col` $jms_def")) {
+            trigger_error("Unable to add $jmsusers_table.$jms_col: " . $DB->error(), E_USER_WARNING);
+            return false;
+        }
+    }
+
+    // 4.18.0: the accounts JumpServer keeps on its assets, metadata only (no
+    // secret column exists), for the vault export. Replaced as a whole by
+    // each complete pull. `plugin_jumpserver_connections_id` spelled
+    // literally, as above.
+    $accounts_table = 'glpi_plugin_jumpserver_accounts';
+    if (!$DB->tableExists($accounts_table)) {
+        $default_charset   = DBConnection::getDefaultCharset();
+        $default_collation = DBConnection::getDefaultCollation();
+        $default_key_sign  = DBConnection::getDefaultPrimaryKeySignOption();
+
+        $query = "CREATE TABLE `$accounts_table` (
+            `id` INT {$default_key_sign} NOT NULL AUTO_INCREMENT,
+            `jms_id` VARCHAR(64) NOT NULL DEFAULT '',
+            `asset_jms_id` VARCHAR(64) NOT NULL DEFAULT '',
+            `asset_name` VARCHAR(191) NOT NULL DEFAULT '',
+            `address` VARCHAR(191) NOT NULL DEFAULT '',
+            `name` VARCHAR(191) NOT NULL DEFAULT '',
+            `username` VARCHAR(191) NOT NULL DEFAULT '',
+            `privileged` TINYINT(1) NOT NULL DEFAULT 0,
+            `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+            `date_change_secret` TIMESTAMP NULL DEFAULT NULL,
+            `date_account_created` TIMESTAMP NULL DEFAULT NULL,
+            `date_pulled` TIMESTAMP NULL DEFAULT NULL,
+            `plugin_jumpserver_connections_id` INT {$default_key_sign} NOT NULL DEFAULT 0,
+            `entities_id` INT {$default_key_sign} NOT NULL DEFAULT 0,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `connection_account` (`plugin_jumpserver_connections_id`, `jms_id`),
+            KEY `asset_jms_id` (`asset_jms_id`),
+            KEY `entities_id` (`entities_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET={$default_charset} COLLATE={$default_collation}";
+
+        if (!$DB->doQuery($query)) {
+            trigger_error(sprintf('Unable to create table %s: %s', $accounts_table, $DB->error()), E_USER_WARNING);
+            return false;
+        }
+    }
+
     // 4.17.0: Admin users review decisions, append-only (every earlier
     // decision stays as evidence; the latest per JumpServer user counts).
     // `plugin_jumpserver_connections_id` spelled literally, as above.
@@ -1760,6 +1810,7 @@ function plugin_integrasipaman_uninstall(): bool
     // Every table, the connections (credentials) included.
     $tables = [
         'glpi_plugin_jumpserver_accessgroups',
+        'glpi_plugin_jumpserver_accounts',
         'glpi_plugin_jumpserver_adminreviews',
         'glpi_plugin_jumpserver_accessusers',
         'glpi_plugin_jumpserver_assetmap',

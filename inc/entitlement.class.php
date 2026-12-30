@@ -39,6 +39,16 @@ class PluginIntegrasipamanEntitlement
     public const USERS_PATH = '/api/v1/users/users/';
 
     /**
+     * 4.18.0: the accounts JumpServer keeps on its assets, for the vault
+     * export (grcmanager Privileged accounts). Metadata only: pullAccounts()
+     * copies ACCOUNT_FIELDS and nothing else, so a secret the API might send
+     * is never stored.
+     */
+    public const ACCOUNTS_TABLE = 'glpi_plugin_jumpserver_accounts';
+    public const ACCOUNTS_PATH  = '/api/v1/accounts/accounts/';
+    public const ACCOUNT_PAGE_SIZE = 200;
+
+    /**
      * jms_id of the row that records "a complete membership pull ran".
      * Empty, so it can never equal a real group id (the NONE_MARKER idea
      * assetperms already uses).
@@ -379,6 +389,10 @@ class PluginIntegrasipamanEntitlement
                         'is_active'    => array_key_exists('is_active', $user) && !$user['is_active'] ? 0 : 1,
                         'last_login'   => self::sqlDate($user['last_login'] ?? ''),
                         'date_expired' => self::sqlDate($user['date_expired'] ?? ''),
+                        // 4.18.0, for the vault export: the address grcmanager
+                        // keys members by, and the MFA level (-1 when not sent).
+                        'email'        => mb_substr(trim((string) ($user['email'] ?? '')), 0, 255),
+                        'mfa_level'    => self::mfaLevel($user['mfa_level'] ?? null),
                         'date_pulled' => $now,
                     ];
                 }
@@ -402,6 +416,109 @@ class PluginIntegrasipamanEntitlement
         }
 
         $say(sprintf('%d user(s) collected.', count($rows)));
+
+        return count($rows);
+    }
+
+    /**
+     * JumpServer's mfa_level, an int or {"value": n, "label": ...}: 0 off,
+     * 1 on, 2 forced. -1 when absent or unreadable.
+     */
+    public static function mfaLevel($value): int
+    {
+        if (is_array($value)) {
+            $value = $value['value'] ?? null;
+        }
+        if (is_int($value) || (is_string($value) && ctype_digit($value))) {
+            return max(0, min(2, (int) $value));
+        }
+        if (is_bool($value)) {
+            return $value ? 1 : 0;
+        }
+
+        return -1;
+    }
+
+    /**
+     * 4.18.0: every account JumpServer keeps on its assets, metadata only,
+     * for the vault export. Collect everything first; write only after a
+     * complete, well-formed answer (the pullUsers() rule).
+     *
+     * Only these fields are read from an account: id, name, username,
+     * privileged, is_active, date_change_secret, date_created, and the
+     * asset's id, name and address. The secret is never read.
+     *
+     * @param array{0:string,1:string,2:string,3:string} $credentials
+     * @return int accounts stored, or -1 when the previous snapshot was left in place
+     */
+    public static function pullAccounts(array $credentials, ?CronTask $task = null): int
+    {
+        global $DB;
+
+        $say = static function (string $message) use ($task): void {
+            if ($task !== null) {
+                $task->log($message);
+            }
+        };
+
+        [$base_url, $access_key_id, $access_key_secret, $org_id] = $credentials;
+
+        $now       = $_SESSION['glpi_currenttime'] ?? date('Y-m-d H:i:s');
+        $accounts  = [];
+        $malformed = false;
+
+        $complete = PluginIntegrasipamanJmsApi::signedGetEach(
+            self::ACCOUNTS_PATH,
+            $base_url,
+            $access_key_id,
+            $access_key_secret,
+            $org_id,
+            static function (array $page) use (&$accounts, &$malformed, $now): void {
+                foreach ($page as $account) {
+                    if (!is_array($account)) {
+                        $malformed = true;
+                        continue;
+                    }
+                    $id = trim((string) ($account['id'] ?? ''));
+                    if ($id === '') {
+                        $malformed = true;
+                        continue;
+                    }
+                    $asset = is_array($account['asset'] ?? null) ? $account['asset'] : [];
+                    $accounts[$id] = [
+                        'jms_id'               => mb_substr($id, 0, 64),
+                        'asset_jms_id'         => mb_substr(trim((string) ($asset['id'] ?? '')), 0, 64),
+                        'asset_name'           => mb_substr((string) ($asset['name'] ?? ''), 0, 191),
+                        'address'              => mb_substr((string) ($asset['address'] ?? ''), 0, 191),
+                        'name'                 => mb_substr((string) ($account['name'] ?? ''), 0, 191),
+                        'username'             => mb_substr((string) ($account['username'] ?? ''), 0, 191),
+                        'privileged'           => !empty($account['privileged']) ? 1 : 0,
+                        'is_active'            => array_key_exists('is_active', $account) && !$account['is_active'] ? 0 : 1,
+                        'date_change_secret'   => self::sqlDate($account['date_change_secret'] ?? ''),
+                        'date_account_created' => self::sqlDate($account['date_created'] ?? ''),
+                        'date_pulled'          => $now,
+                    ];
+                }
+            },
+            self::ACCOUNT_PAGE_SIZE
+        );
+
+        if (!$complete || $malformed) {
+            $say('The account list was incomplete - the previous account snapshot was left in place.');
+            return -1;
+        }
+
+        $rows = PluginIntegrasipamanConnection::stampRows(array_values($accounts));
+
+        $DB->delete(self::ACCOUNTS_TABLE, PluginIntegrasipamanConnection::ownRows());
+        foreach ($rows as $row) {
+            if (!$DB->insert(self::ACCOUNTS_TABLE, $row)) {
+                trigger_error('Unable to store a JumpServer account: ' . $DB->error(), E_USER_WARNING);
+                return -1;
+            }
+        }
+
+        $say(sprintf('%d account(s) collected (metadata only).', count($rows)));
 
         return count($rows);
     }
@@ -1302,6 +1419,14 @@ class PluginIntegrasipamanEntitlement
             self::pullUsers($credentials, $task);
         } catch (\Throwable $e) {
             $task->log('pullUsers failed: ' . $e->getMessage());
+        }
+
+        // 4.18.0: the accounts on the assets, for the vault export. Logs its
+        // own line; a failure keeps the previous snapshot and stops nothing.
+        try {
+            self::pullAccounts($credentials, $task);
+        } catch (\Throwable $e) {
+            $task->log('pullAccounts failed: ' . $e->getMessage());
         }
 
         // Which rules reach every host, correlated to a Computer or not.

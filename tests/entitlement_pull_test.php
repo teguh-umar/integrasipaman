@@ -7,6 +7,9 @@
 // renders as "no one has access" and looks like a real answer.
 error_reporting(E_ALL & ~E_DEPRECATED);
 define('GLPI_ROOT', __DIR__);
+// Pinned: fixtures here mix UTC API times with local literals, so the result
+// must not depend on the php.ini date.timezone of the machine running it.
+date_default_timezone_set('UTC');
 // mbstring is absent from this CLI; GLPI requires it. Character-wise, as mb_substr() is,
 // so a multi-byte fixture proves the cut is by character, not by byte.
 if (!function_exists('mb_substr')) { function mb_substr($s, $start, $length = null, $e = null) { preg_match_all('/./us', (string) $s, $m); return implode('', array_slice($m[0], $start, $length)); } }

@@ -11,6 +11,38 @@ Author: Teguh DHAMAR.
 This changelog starts at 4.11.0. For earlier releases, see the release's deploy checklist in the source repository
 (`docs/vX.Y.Z-deploy-checklist.md`) and its git tag.
 
+## [4.18.0-rc2] — 2026-12-30
+
+Plugin code identical to `4.18.0-rc1` (staging PASS on 2026-12-30). Tests only: `entitlement_pull_test.php` and
+`report_query_test.php` pin the timezone to UTC; they failed under a non-UTC `date.timezone` (Asia/Jakarta) because
+their expected values were written as UTC.
+
+## [4.18.0-rc1] — 2026-12-30
+
+### Added
+
+- **Vault export** (new page, menu option `vaultexport`; owner, 2026-12-30): JumpServer as the "Privileged access
+  management (PAM) solution" of grcmanager's Privileged accounts page. Two CSV files, with column names grcmanager's
+  import recognises, to import there with the source "PAM":
+  - **Vault members**: every JumpServer user with an email address (ID, Email, Name, Role, Status, Collections, MFA).
+    Role is `admin` for the JumpServer roles of the Admin users review settings, else `user`; a disabled or expired
+    user is `revoked`; Collections are the user groups. A user without an email is counted on the page and left out,
+    because grcmanager identifies a member by email.
+  - **Vault items**: the accounts JumpServer keeps on its assets, privileged ones by default, all on request (ID,
+    Name "asset / account", Collection, Username, Address, Date changed, Created, Holders). Holders are the people a
+    live permission rule lets use the account on its asset (directly or through a group; `@ALL`, `@USER` or the
+    account listed), by email, else by login. Expired and inactive rules do not count.
+  - Nothing is written to grcmanager (hub rule A: writes go through grcbridge only), and no JumpServer call is made
+    by the page.
+- **Account pull** in the weekly entitlement run: `GET /api/v1/accounts/accounts/`, stored in the new table
+  `glpi_plugin_jumpserver_accounts`. Metadata only: the pull copies a fixed list of fields (id, name, username,
+  privileged, is_active, date_change_secret, date_created, the asset's id, name and address); a secret the API sends is
+  never read or stored. An incomplete answer keeps the previous snapshot. The JumpServer API key needs the right to
+  list accounts.
+- The user pull also stores `email` and `mfa_level` (new columns of `glpi_plugin_jumpserver_jmsusers`; `-1` when
+  JumpServer does not send the level).
+- Uninstall drops the new table.
+
 ## [4.17.1] — 2026-12-30
 
 Final of `4.17.1-rc1` (version only), tested by the owner: an approval within its period offers only Need review,

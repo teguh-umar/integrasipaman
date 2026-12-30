@@ -79,8 +79,8 @@ check(!method_exists($M, 'getMenuContent'),
       'the old sector getMenuContent() is gone - nothing registers this class as a sector');
 
 $options = $entry['options'] ?? [];
-check(array_keys($options) === ['insights', 'report', 'useraccess', 'loginfailures', 'adminreview', 'session', 'setup', 'manual'],
-      'read-only user gets insights / report / user access / loginfailures / adminreview / session / setup, in that order');
+check(array_keys($options) === ['insights', 'report', 'useraccess', 'loginfailures', 'adminreview', 'vaultexport', 'session', 'setup', 'manual'],
+      'read-only user gets insights / report / user access / loginfailures / adminreview / vaultexport / session / setup, in that order');
 check(!isset($options['activity']),
       'Activity Log is not a menu option - front/export.php renders no GLPI chrome');
 check(!isset($options['correlation']),
@@ -107,7 +107,7 @@ foreach ($options as $key => $option) {
 // this same $options_rw.
 grant(READ | UPDATE, READ, READ);
 $options_rw = $M::entry()['options'];
-check(array_keys($options_rw) === ['insights', 'report', 'useraccess', 'loginfailures', 'adminreview', 'session', 'correlation', 'provisioning', 'setup', 'manual'],
+check(array_keys($options_rw) === ['insights', 'report', 'useraccess', 'loginfailures', 'adminreview', 'vaultexport', 'session', 'correlation', 'provisioning', 'setup', 'manual'],
       'full rights -> the eight pages: the old ones plus user access after the report');
 check($options_rw['useraccess']['page'] === $BASE . '/useraccess.php',
       'the user access option points at the Phase 1 report');
@@ -140,7 +140,7 @@ check($M::entry() === null, 'no right at all -> entry hidden');
 grant(0, READ);
 $entry = $M::entry();
 check(is_array($entry), 'reports-only -> entry still returned');
-check(array_keys($entry['options']) === ['insights', 'report', 'useraccess', 'loginfailures', 'adminreview', 'session', 'manual'],
+check(array_keys($entry['options']) === ['insights', 'report', 'useraccess', 'loginfailures', 'adminreview', 'vaultexport', 'session', 'manual'],
       'reports-only sees insights + report + user access + Session, and not Setup / correlation / provisioning');
 
 // --- config-only: settings without the audit detail -------------------------
@@ -206,8 +206,9 @@ foreach (glob($front . '/*.php') as $file) {
 // and Group sub-tabs, under that same 'useraccess' option. (The members
 // pop-up, front/groupmembers.php, is an AJAX fragment and renders no chrome.)
 // 23 since 4.17.0: front/adminreview.php, the Admin users review.
-check(count($used) > 0 && array_sum(array_map('count', $used)) === 23,
-      'all 23 chrome-rendering front controllers were found (4.17.0: adminreview.php)');
+// 24 since 4.18.0: front/vaultexport.php, the vault export for grcmanager.
+check(count($used) > 0 && array_sum(array_map('count', $used)) === 24,
+      'all 24 chrome-rendering front controllers were found (4.18.0: vaultexport.php)');
 foreach ($used as $key => $files) {
     if ($key === '$tab') {
         continue;

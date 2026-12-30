@@ -108,7 +108,11 @@ check($a['due'] === false, 'a decision 28 days old is within the 90-day period')
 $b = $rows['Bob Sample(bob)'];
 check(in_array('jumpserver_disabled', $b['flags'], true) && in_array('jumpserver_expired', $b['flags'], true), 'disabled and expired in JumpServer are flagged');
 check(in_array('idle', $b['flags'], true), 'no activity for over 90 days is flagged');
-check(in_array('not_jumpserver_admin', $b['flags'], true), 'a JumpServer role list without an admin role is flagged');
+// 4.17.0-rc3: Bob is a fallback admin. Not being a JumpServer admin is a note there, not a flag;
+// with no session sharing in the period, that is the flag.
+check(!in_array('not_jumpserver_admin', $b['flags'], true) && $b['notes'] === ['fallback_not_jumpserver_admin'],
+      'a fallback admin without a JumpServer admin role gets a note, not the flag');
+check(in_array('fallback_no_sharing', $b['flags'], true), 'a fallback admin with no session sharing in the period is flagged');
 check($b['due'] === true, 'a decision 150 days old is due again');
 
 $c = $rows['Carol Demo(carol)'];
@@ -117,6 +121,95 @@ check(in_array('glpi_inactive', $c['flags'], true), 'an inactive GLPI user is fl
 check(!in_array('not_jumpserver_admin', $c['flags'], true), 'one admin role among several is enough');
 check(!in_array('jumpserver_expired', $c['flags'], true), 'an expiry date in the future is not expired');
 check($c['due'] === true && $c['decision'] === null, 'never reviewed: due');
+
+// 4.17.0-rc2: PAMAN shows the built-in role as "System Admin" (display name, with a space).
+check($A::roleKey('System Admin') === 'systemadmin' && $A::roleKey('system_admin') === 'systemadmin'
+      && $A::roleKey(' SystemAdmin ') === 'systemadmin', 'role names compare without spaces, "_" or "-", in any case');
+$d = data();
+$d['jms']['alice']['system_role'] = 'System Admin';
+$d['jms']['bob']['system_role']   = 'System Auditor';
+$pr = byUser($A::build($d, $settings, $now)['rows']);
+check(!in_array('not_jumpserver_admin', $pr['Alice Example(alice)']['flags'], true), '"System Admin" (PAMAN) matches the default "SystemAdmin": not flagged');
+check($pr['Bob Sample(bob)']['notes'] === ['fallback_not_jumpserver_admin'], '"System Auditor" is still not an admin role');
+
+// 4.17.0-rc2: members of a JumpServer admin user group count as admins (owner, 2026-12-30).
+check($settings['groups'] === [] && $settings['groups_text'] === '', 'no admin user group by default (no seeded site names)');
+$gs = $A::settings([$A::KEY_GROUPS => 'System Administrator, system administrator']);
+check($gs['groups'] === ['system administrator'] && $A::tidyRoles($gs['groups_text']) === 'System Administrator', 'admin groups split and tidied like the roles');
+$d = data();
+$d['jms_groups'] = ['bob' => ['Developers', 'System Administrator'], 'carol' => ['Developers']];
+$d['jms']['carol']['system_role'] = 'User';
+$g1 = byUser($A::build($d, $gs, $now)['rows']);
+check(!in_array('not_jumpserver_admin', $g1['Bob Sample(bob)']['flags'], true), 'role "User" but in the admin group: not flagged');
+check($g1['Bob Sample(bob)']['jms_admin_groups'] === ['System Administrator'], 'the matching admin group is shown with the row');
+check(in_array('not_jumpserver_admin', $g1['Carol Demo(carol)']['flags'], true), 'role "User" and no admin group: flagged');
+check(!in_array('not_jumpserver_admin', $g1['Alice Example(alice)']['flags'], true), 'an admin role alone is still enough');
+$g2 = byUser($A::build($d, $A::settings([$A::KEY_ROLES => ' , ', $A::KEY_GROUPS => 'SystemAdministrator']), $now)['rows']);
+check(!in_array('not_jumpserver_admin', $g2['Bob Sample(bob)']['flags'], true) && in_array('not_jumpserver_admin', $g2['Alice Example(alice)']['flags'], true),
+      'groups only (no roles): the check runs on the group, and group names ignore spaces and case');
+$g3 = byUser($A::build($d, $settings, $now)['rows']);
+check($g3['Bob Sample(bob)']['notes'] === ['fallback_not_jumpserver_admin'], 'without the group setting, group membership does not count');
+
+// 4.17.0-rc5: outside the root entity the settings are named, with their values, not hidden.
+$front3 = (string) file_get_contents(__DIR__ . '/../front/adminreview.php');
+check(preg_match('/if \(PluginIntegrasipamanConfig::canEditDefaults\(\)\) \{.*?<\/details>\';\s*\} else \{.*?They can be changed from the root entity/s', $front3) === 1,
+      'a sub-entity viewer is told the review settings in force and where to change them');
+
+// --- 4.17.1: an approval within its period offers only "Need review" -------------------------
+check($A::validateDecision('needs_review', '') !== '' && $A::validateDecision('needs_review', 'moved to another team') === '',
+      'Needs review is a decision, and it needs a comment');
+check(strlen($A::DECISION_NEEDS_REVIEW) <= 16, 'the decision fits the VARCHAR(16) column');
+$ok  = ['decision' => ['decision' => 'approved'], 'due' => false];
+check($A::allowedDecisions($ok) === ['needs_review'], 'an approval within its period: only Need review (no second approval)');
+check($A::allowedDecisions(['decision' => ['decision' => 'approved'], 'due' => true]) === ['approved', 'change', 'remove'], 'an approval that is due again: the three decisions');
+check($A::allowedDecisions(['decision' => null, 'due' => true]) === ['approved', 'change', 'remove'], 'never reviewed: the three decisions');
+check($A::allowedDecisions(['decision' => ['decision' => 'change'], 'due' => false]) === ['approved', 'change', 'remove']
+      && $A::allowedDecisions(['decision' => ['decision' => 'remove'], 'due' => false]) === ['approved', 'change', 'remove'],
+      'to change / to remove: the three decisions, so it can be approved once done');
+$d = data();
+$d['decisions']['Alice Example(alice)'] = ['decision' => 'needs_review', 'comment' => 'moved team', 'date_creation' => '2026-12-28 09:00:00', 'reviewer' => 'auditor'];
+$nr = $A::build($d, $settings, $now);
+$na = byUser($nr['rows'])['Alice Example(alice)'];
+check($na['due'] === true && $nr['reviewed'] === 0, 'a reopened row is due again and no longer counts as reviewed');
+check($A::allowedDecisions($na) === ['approved', 'change', 'remove'], 'a reopened row offers the three decisions');
+$front4 = (string) file_get_contents(__DIR__ . '/../front/adminreview.php');
+check(str_contains($front4, 'foreach ($allowed as $value) {') && str_contains($front4, '$allowed = $A::allowedDecisions($row);'),
+      'the page shows only the allowed buttons');
+check(str_contains($front4, '} elseif (!in_array($decision, $A::allowedDecisions($known), true)) {'),
+      'the server refuses a decision the row does not offer (stale page, hand-made POST)');
+
+// --- 4.17.0-rc3: session sharing evidence ------------------------------------------------
+$sc = $A::sharingCounts([
+    ['session_id' => 's1', 'joiner' => 'Admin One(admin1)'],
+    ['session_id' => 's1', 'joiner' => 'Admin Two(admin2)'],
+    ['session_id' => 's1', 'joiner' => 'Admin One(admin1)'],   // re-join: counted once
+    ['session_id' => 's2', 'joiner' => 'Bob Sample(bob)'],
+    ['session_id' => 's3', 'joiner' => 'Bob Sample(bob)'],     // own session: not sharing
+    ['session_id' => 's4', 'joiner' => 'Admin One(admin1)'],   // owner unknown: skipped
+], ['s1' => 'Bob Sample(bob)', 's2' => 'Admin One(admin1)', 's3' => 'Bob Sample(bob)']);
+check($sc['bob'] === ['shared' => 1, 'joined' => 1, 'with' => ['Admin One(admin1)', 'Admin Two(admin2)']],
+      'shared = own sessions someone joined (once per session), joined = others\' sessions; the other side listed once');
+check($sc['admin1']['joined'] === 1 && $sc['admin1']['shared'] === 1 && $sc['admin2'] === ['shared' => 0, 'joined' => 1, 'with' => ['Bob Sample(bob)']],
+      'the sysadmins get the mirror counts');
+check($A::personKey('Bob Sample(bob)') === 'bob' && $A::personKey(' Plain Name ') === 'plain name', 'people are keyed by login in brackets, else by name');
+$d = data();
+$d['sharing'] = $A::sharingCounts([['session_id' => 's1', 'joiner' => 'Admin One(admin1)']], ['s1' => 'Bob Sample(bob)']);
+$sh = byUser($A::build($d, $settings, $now)['rows'])['Bob Sample(bob)'];
+check($sh['sharing']['shared'] === 1 && !in_array('fallback_no_sharing', $sh['flags'], true) && $sh['notes'] === ['fallback_not_jumpserver_admin'],
+      'a fallback admin who shared a session in the period: the note stays, the no-sharing flag goes');
+$d['jms']['bob']['system_role'] = 'System Admin';
+$sh2 = byUser($A::build(data(['jms' => $d['jms']]), $settings, $now)['rows'])['Bob Sample(bob)'];
+check($sh2['notes'] === [] && !in_array('fallback_no_sharing', $sh2['flags'], true), 'a fallback line that is a JumpServer admin needs no sharing evidence');
+$front2 = (string) file_get_contents(__DIR__ . '/../front/adminreview.php');
+check(substr_count($front2, "\$A::load(\$connection, \$now, \$settings['period_days'])") === 2, 'both page loads read sharing over the review period');
+check(str_contains($front2, "__('Notes', 'integrasipaman')") && str_contains($front2, '$sharing_text($row),'), 'the export carries the sharing evidence and the notes');
+$src = (string) file_get_contents(__DIR__ . '/../inc/adminreview.class.php');
+check(str_contains($src, "'INNER JOIN' => [PluginIntegrasipamanEntitlement::GROUPS_TABLE . ' AS g' => ['ON' => ['m' => 'user_groups_jms_id', 'g' => 'jms_id']]]")
+      && str_contains($src, "\$data['jms_groups'][strtolower((string) \$g['user_login'])][] = (string) \$g['name'];"),
+      'load() reads group membership by lower-case login, joined to the group names');
+$front = (string) file_get_contents(__DIR__ . '/../front/adminreview.php');
+check(str_contains($front, 'name="admin_groups"') && str_contains($front, "\$A::KEY_GROUPS      => \$A::tidyRoles((string) \$clean['groups_text']),"),
+      'the settings form saves the admin user groups');
 
 $f = $rows['Frank Unused(frank)'];
 check(in_array('fallback_never_seen', $f['flags'], true) && !in_array('idle', $f['flags'], true), 'an unused fallback line is "never seen", not also "idle"');

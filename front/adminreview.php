@@ -54,16 +54,21 @@ if (isset($_POST['decide'])) {
         $error = __('The decision did not arrive intact. Reload the page and try again.', 'integrasipaman');
     } else {
         // Only an account that is on this connection's review now.
-        $known = false;
-        foreach ($A::build($A::load($connection, $now), $settings, $now)['rows'] as $row) {
+        $known = null;
+        foreach ($A::build($A::load($connection, $now, $settings['period_days']), $settings, $now)['rows'] as $row) {
             if ($row['jms_user'] === $jms_user) {
-                $known = true;
+                $known = $row;
                 break;
             }
         }
-        $error = $known
-            ? $A::decide($connection, $jms_user, $decision, $comment, (int) Session::getLoginUserID(), $now)
-            : __('This account is not on the review list any more.', 'integrasipaman');
+        if ($known === null) {
+            $error = __('This account is not on the review list any more.', 'integrasipaman');
+        } elseif (!in_array($decision, $A::allowedDecisions($known), true)) {
+            // 4.17.1: the same rule as the buttons, for a stale page or a hand-made POST.
+            $error = __('This decision is not available for the account now. Reload the page.', 'integrasipaman');
+        } else {
+            $error = $A::decide($connection, $jms_user, $decision, $comment, (int) Session::getLoginUserID(), $now);
+        }
     }
     Session::addMessageAfterRedirect(
         $error === '' ? __('Decision recorded.', 'integrasipaman') : $error,
@@ -83,11 +88,13 @@ if (isset($_POST['save_settings'])) {
         $A::KEY_IDLE_DAYS   => (string) ($_POST['idle_days'] ?? ''),
         $A::KEY_PERIOD_DAYS => (string) ($_POST['period_days'] ?? ''),
         $A::KEY_ROLES       => mb_substr((string) ($_POST['roles'] ?? ''), 0, 500),
+        $A::KEY_GROUPS      => mb_substr((string) ($_POST['admin_groups'] ?? ''), 0, 500),
     ]);
     Config::setConfigurationValues(PluginIntegrasipamanConfig::CONFIG_CONTEXT, [
         $A::KEY_IDLE_DAYS   => (string) $clean['idle_days'],
         $A::KEY_PERIOD_DAYS => (string) $clean['period_days'],
         $A::KEY_ROLES       => $A::tidyRoles((string) $clean['roles_text']),
+        $A::KEY_GROUPS      => $A::tidyRoles((string) $clean['groups_text']),
     ]);
     Session::addMessageAfterRedirect(__('Configuration successfully updated.'));
     Html::redirect($back);
@@ -96,13 +103,23 @@ if (isset($_POST['save_settings'])) {
 $only_flagged = ($_GET['only'] ?? '') === 'flagged';
 $review       = $connection === null
     ? ['rows' => [], 'pull_fresh' => false, 'reviewed' => 0, 'total' => 0]
-    : $A::build($data = $A::load($connection, $now), $settings, $now);
+    : $A::build($data = $A::load($connection, $now, $settings['period_days']), $settings, $now);
 $data       ??= ['pull_date' => '', 'last_command' => []];
 $rows         = $only_flagged
     ? array_values(array_filter($review['rows'], static fn (array $r): bool => $r['flags'] !== []))
     : $review['rows'];
 
-$flag_labels     = $A::flagLabels($settings['idle_days']);
+$flag_labels     = $A::flagLabels($settings['idle_days'], $settings['period_days']);
+$note_labels     = $A::noteLabels();
+$sharing_text    = static function (array $row): string {
+    $s = $row['sharing'] ?? ['shared' => 0, 'joined' => 0, 'with' => []];
+    if ($s['shared'] === 0 && $s['joined'] === 0) {
+        return __('none', 'integrasipaman');
+    }
+    $text = sprintf(__('shared %1$d, joined %2$d', 'integrasipaman'), $s['shared'], $s['joined']);
+    $with = array_slice($s['with'], 0, 5);
+    return $text . ' - ' . sprintf(__('with %s', 'integrasipaman'), implode(', ', $with) . (count($s['with']) > 5 ? ', ...' : ''));
+};
 $source_labels   = $A::sourceLabels();
 $decision_labels = $A::decisionLabels();
 
@@ -120,7 +137,14 @@ $jms_text = static function (array $row): string {
     if ($row['jms_present'] === null) {
         return $row['jms_account'] === null ? __('Unknown', 'integrasipaman') : sprintf(__('Seen in an old pull: %s', 'integrasipaman'), $row['jms_role']);
     }
-    return $row['jms_present'] ? ($row['jms_role'] !== '' ? $row['jms_role'] : __('Present', 'integrasipaman')) : __('Missing', 'integrasipaman');
+    if (!$row['jms_present']) {
+        return __('Missing', 'integrasipaman');
+    }
+    $text = $row['jms_role'] !== '' ? $row['jms_role'] : __('Present', 'integrasipaman');
+    if (($row['jms_admin_groups'] ?? []) !== []) {
+        $text .= ' - ' . sprintf(__('admin group: %s', 'integrasipaman'), implode(', ', $row['jms_admin_groups']));
+    }
+    return $text;
 };
 $glpi_text = static function (array $row): string {
     return match ($row['glpi_status']) {
@@ -141,7 +165,7 @@ $decision_text = static function (array $row) use ($decision_labels): string {
 
 $last_command_pull = $data['last_command'] === [] ? '' : max($data['last_command']);
 $meta = sprintf(
-    __('Connection: %1$s - generated %2$s - last user pull %3$s - last command seen %4$s - no activity after %5$d days - review every %6$d days - JumpServer admin roles: %7$s - reviewed %8$d of %9$d', 'integrasipaman'),
+    __('Connection: %1$s - generated %2$s - last user pull %3$s - last command seen %4$s - no activity after %5$d days - review every %6$d days - JumpServer admin roles: %7$s - JumpServer admin groups: %10$s - reviewed %8$d of %9$d', 'integrasipaman'),
     $connection === null ? '-' : $connection->label(),
     $now,
     $data['pull_date'] !== '' ? $data['pull_date'] : '-',
@@ -150,7 +174,8 @@ $meta = sprintf(
     $settings['period_days'],
     $A::tidyRoles($settings['roles_text']),
     $review['reviewed'],
-    $review['total']
+    $review['total'],
+    $settings['groups_text'] !== '' ? $A::tidyRoles($settings['groups_text']) : '-'
 );
 
 // --- exports: before any HTML, from the very same rows the page shows --------------
@@ -161,14 +186,17 @@ if ($format === 'csv' || $format === 'pdf') {
         __('GLPI user', 'integrasipaman'), __('JumpServer account', 'integrasipaman'),
         __('Last session', 'integrasipaman'), __('Last command', 'integrasipaman'),
         sprintf(__('High-risk commands lowered (%d days)', 'integrasipaman'), $A::LOWERED_DAYS),
-        __('Flags', 'integrasipaman'), __('Review due', 'integrasipaman'), __('Latest decision', 'integrasipaman'),
+        sprintf(__('Session sharing (%d days)', 'integrasipaman'), $settings['period_days']),
+        __('Flags', 'integrasipaman'), __('Notes', 'integrasipaman'), __('Review due', 'integrasipaman'), __('Latest decision', 'integrasipaman'),
     ];
     $out = [];
     foreach ($rows as $row) {
         $out[] = [
             $row['jms_user'], $row['login'], $why($row), $glpi_text($row), $jms_text($row),
             $row['last_session'], $row['last_command'], $row['lowered'],
+            $sharing_text($row),
             implode('; ', array_map(static fn (string $f): string => $flag_labels[$f] ?? $f, $row['flags'])),
+            implode('; ', array_map(static fn (string $n): string => $note_labels[$n] ?? $n, $row['notes'])),
             $row['due'] ? __('Yes', 'integrasipaman') : __('No', 'integrasipaman'),
             $decision_text($row),
         ];
@@ -261,7 +289,8 @@ foreach ($rows as $row) {
     echo '<tr>';
     echo '<td>' . htmlescape($row['jms_user'])
         . ($row['login'] !== '' ? '<div class="text-muted small">' . htmlescape($row['login']) . '</div>' : '') . '</td>';
-    echo '<td>' . htmlescape($why($row)) . '</td>';
+    echo '<td>' . htmlescape($why($row))
+        . '<div class="text-muted small">' . htmlescape(sprintf(__('Session sharing (%d d): %s', 'integrasipaman'), $settings['period_days'], $sharing_text($row))) . '</div></td>';
     $glpi = htmlescape($glpi_text($row));
     if ($row['users_id'] > 0 && $row['glpi_status'] !== 'deleted') {
         $glpi = '<a href="' . htmlescape(User::getFormURLWithID($row['users_id'])) . '">' . $glpi . '</a>';
@@ -272,8 +301,11 @@ foreach ($rows as $row) {
     echo '<td>' . (int) $row['lowered'] . '</td>';
     echo '<td>';
     foreach ($row['flags'] as $flag) {
-        $tone = in_array($flag, [$A::FLAG_MANUAL, $A::FLAG_NOT_JMS_ADMIN], true) ? 'bg-yellow-lt' : 'bg-red-lt';
+        $tone = in_array($flag, [$A::FLAG_MANUAL, $A::FLAG_NOT_JMS_ADMIN, $A::FLAG_NO_SHARING], true) ? 'bg-yellow-lt' : 'bg-red-lt';
         echo '<span class="badge ' . $tone . ' me-1 mb-1">' . htmlescape($flag_labels[$flag] ?? $flag) . '</span>';
+    }
+    foreach ($row['notes'] as $note) {
+        echo '<span class="badge bg-secondary-lt me-1 mb-1">' . htmlescape($note_labels[$note] ?? $note) . '</span>';
     }
     echo '</td>';
 
@@ -283,6 +315,7 @@ foreach ($rows as $row) {
         $tone = match ($d['decision']) {
             $A::DECISION_APPROVED => 'bg-green-lt',
             $A::DECISION_CHANGE   => 'bg-yellow-lt',
+            $A::DECISION_NEEDS_REVIEW => 'bg-orange-lt',
             default               => 'bg-red-lt',
         };
         echo '<div class="mb-1"><span class="badge ' . $tone . '">' . htmlescape($decision_labels[$d['decision']] ?? $d['decision']) . '</span> '
@@ -298,15 +331,22 @@ foreach ($rows as $row) {
         echo Html::hidden('connection', ['value' => $cid]);
         echo Html::hidden('jms_user__hex', ['value' => bin2hex($row['jms_user'])]);
         echo Html::hidden('decide', ['value' => 1]);
+        $allowed = $A::allowedDecisions($row);
+        $reopen  = $allowed === [$A::DECISION_NEEDS_REVIEW];
         echo '<textarea class="form-control form-control-sm mb-1" name="comment" rows="1" maxlength="' . $A::COMMENT_MAX . '"'
-            . ' placeholder="' . htmlescape(__('Comment (required to change or remove)', 'integrasipaman')) . '"></textarea>';
-        foreach ([
-            $A::DECISION_APPROVED => 'btn-outline-success',
-            $A::DECISION_CHANGE   => 'btn-outline-warning',
-            $A::DECISION_REMOVE   => 'btn-outline-danger',
-        ] as $value => $btn) {
+            . ' placeholder="' . htmlescape($reopen
+                ? __('Why it needs review again (required)', 'integrasipaman')
+                : __('Comment (required to change or remove)', 'integrasipaman')) . '"></textarea>';
+        $buttons = [
+            $A::DECISION_APPROVED     => ['btn-outline-success', $decision_labels[$A::DECISION_APPROVED]],
+            $A::DECISION_CHANGE       => ['btn-outline-warning', $decision_labels[$A::DECISION_CHANGE]],
+            $A::DECISION_REMOVE       => ['btn-outline-danger', $decision_labels[$A::DECISION_REMOVE]],
+            $A::DECISION_NEEDS_REVIEW => ['btn-outline-secondary', __('Need review', 'integrasipaman')],
+        ];
+        foreach ($allowed as $value) {
+            [$btn, $label] = $buttons[$value];
             echo '<button type="submit" name="decision" value="' . htmlescape($value) . '" class="btn btn-sm ' . $btn . ' me-1">'
-                . htmlescape($decision_labels[$value]) . '</button>';
+                . htmlescape($label) . '</button>';
         }
         Html::closeForm();
     }
@@ -331,9 +371,21 @@ if (PluginIntegrasipamanConfig::canEditDefaults()) {
         . '<input type="number" min="1" max="3650" class="form-control" id="ar-period" name="period_days" value="' . (int) $settings['period_days'] . '"></div>';
     echo '<div class="col-md-4"><label class="form-label" for="ar-roles">' . htmlescape(__('JumpServer admin roles (comma-separated)', 'integrasipaman')) . '</label>'
         . '<input type="text" maxlength="500" class="form-control" id="ar-roles" name="roles" value="' . htmlescape($A::tidyRoles($settings['roles_text'])) . '"></div>';
+    echo '<div class="col-md-4"><label class="form-label" for="ar-groups">' . htmlescape(__('JumpServer admin user groups (comma-separated)', 'integrasipaman')) . '</label>'
+        . '<input type="text" maxlength="500" class="form-control" id="ar-groups" name="admin_groups" value="' . htmlescape($A::tidyRoles($settings['groups_text'])) . '"></div>';
     echo '<div class="col-auto"><button type="submit" class="btn btn-primary">' . htmlescape(_sx('button', 'Save')) . '</button></div>';
     Html::closeForm();
     echo '</details>';
+} else {
+    // 4.17.0-rc5: the settings are instance-wide, so they are edited from the root
+    // entity only. Say so, with the values in force, instead of hiding them silently.
+    echo '<p class="text-muted small mt-3">' . htmlescape(sprintf(
+        __('Review settings (all connections): no activity after %1$d days, review again after %2$d days, JumpServer admin roles: %3$s, JumpServer admin user groups: %4$s. They can be changed from the root entity, with the configuration update right.', 'integrasipaman'),
+        $settings['idle_days'],
+        $settings['period_days'],
+        $settings['roles_text'] !== '' ? $A::tidyRoles($settings['roles_text']) : '-',
+        $settings['groups_text'] !== '' ? $A::tidyRoles($settings['groups_text']) : '-'
+    )) . '</p>';
 }
 
 echo '</div></div>';
@@ -341,7 +393,7 @@ echo '</div></div>';
 // The comment is posted hex-encoded (comment__hex) and the textarea disabled for
 // the submit, so free text never reaches the WAF. The server checks the rule
 // again; this only saves a round trip.
-$required = __('A comment is required to change or remove an access.', 'integrasipaman');
+$required = __('A comment is required for this decision.', 'integrasipaman');
 echo Html::scriptBlock('(function () {
     document.querySelectorAll("form.adminreview-decide").forEach(function (form) {
         form.addEventListener("submit", function (ev) {

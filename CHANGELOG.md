@@ -11,6 +11,68 @@ Author: Teguh DHAMAR.
 This changelog starts at 4.11.0. For earlier releases, see the release's deploy checklist in the source repository
 (`docs/vX.Y.Z-deploy-checklist.md`) and its git tag.
 
+## [4.17.1] — 2026-12-30
+
+Final of `4.17.1-rc1` (version only), tested by the owner: an approval within its period offers only Need review,
+which needs a comment, records "Needs review" and makes the row due again.
+
+## [4.17.1-rc1] — 2026-12-30
+
+### Changed
+
+- Admin users review: an account whose latest decision is **Access approved**, still within the review period, no
+  longer offers Access approved again (owner, 2026-12-30). A second click recorded a second approval and restarted the
+  period without a review. Such a row now offers one button, **Need review**, which records the decision "Needs
+  review" with a required comment. The row is then due again (not counted as reviewed) and offers Access approved,
+  To change and To remove. Rows that are To change, To remove, never reviewed or due again keep the three buttons.
+  The server applies the same rule, so a stale page cannot record a second approval.
+
+## [4.17.0] — 2026-12-30
+
+Final of `4.17.0-rc5` (version only), checked by the owner in production. It contains everything since 4.16.2,
+listed under the release candidates below:
+
+- Shared suite code: ConfigTab r7 (plugin version box, 4.16.3-rc1), loader r8 (4.16.4-rc1), parime security checks
+  and ConfigTab r9 (4.16.4-rc2), and the Berkah Suite for GLPI rename, shared r10 (4.16.4-rc3).
+- The Admin users review page (4.17.0-rc1).
+- Admin role names that match regardless of spaces (rc2), JumpServer admin user groups (rc3), a note instead of a flag
+  for fallback admins, plus session sharing evidence (rc4), and the review settings named outside the root entity
+  (rc5).
+
+## 4.17.0-rc5 (unreleased)
+
+- Admin users review: outside the root entity, the page now states the review settings in force (both day
+  counts, the admin roles and the admin user groups) and that they are changed from the root entity. Before, the
+  settings section was simply not shown there, so it looked missing (owner, 2026-12-30). The settings stay
+  instance-wide on purpose: the review period is one policy for the whole organisation.
+
+## 4.17.0-rc4 (unreleased)
+
+- **Admin users review: fallback admins and session sharing** (owner, 2026-12-30). An account on the fallback list is
+  there on purpose: it works as an admin through session sharing with the sysadmin team, without being a JumpServer
+  admin. For such a row, not being a JumpServer admin is now a grey note, "Admin by the fallback list (not an admin in
+  JumpServer)", instead of the flag. Rows admitted by a GLPI group or by hand keep the flag.
+- **Session sharing evidence.** Every row shows its session sharing over the review period: sessions it shared that
+  someone joined, sessions of others it joined, and with whom (successful joins from the logs table, owners from the
+  sessions table). A fallback admin that is not a JumpServer admin and has no sharing at all in the period is flagged
+  "Fallback admin: no session sharing in N days". The CSV and PDF exports carry the sharing and a Notes column.
+
+## 4.17.0-rc3 (unreleased)
+
+- **Admin users review: JumpServer admin user groups.** Members of a JumpServer user group named in the new setting
+  *JumpServer admin user groups* (Review settings, comma-separated) count as JumpServer admins, as well as accounts
+  with an admin role (owner, 2026-12-30). The flag now reads "Not an admin in JumpServer (role or group)" and is
+  set only when the account has neither. The JumpServer cell shows the matching group. Group names compare like the
+  roles (spaces, `_`, `-` and case ignored). The setting is empty by default: group names are the site's own. The
+  membership comes from `entitlement_pull` (`glpi_plugin_jumpserver_groupmembers` and `_usergroups`).
+
+## 4.17.0-rc2 (unreleased)
+
+- **Fixed:** the Admin users review flagged real JumpServer admins as "Not an admin role in JumpServer". The pull
+  stores the role's display name, which PAMAN shows as `System Admin` (with a space), and the match only ignored
+  letter case, so it matched neither default name (`SystemAdmin`, `System administrator`). Role names now compare
+  without spaces, `_` or `-`, in any case (`PluginIntegrasipamanAdminReview::roleKey()`).
+
 ## 4.17.0-rc1 (unreleased)
 
 - **Admin users review** (new page, Tools > JumpServer > Admin users review, `front/adminreview.php`, class

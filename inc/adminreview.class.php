@@ -41,7 +41,9 @@ class PluginIntegrasipamanAdminReview
     public const DECISION_APPROVED = 'approved';
     public const DECISION_CHANGE   = 'change';
     public const DECISION_REMOVE   = 'remove';
-    public const DECISIONS         = [self::DECISION_APPROVED, self::DECISION_CHANGE, self::DECISION_REMOVE];
+    // 4.17.1: reopens an approval before its period ends; a comment says why.
+    public const DECISION_NEEDS_REVIEW = 'needs_review';
+    public const DECISIONS         = [self::DECISION_APPROVED, self::DECISION_CHANGE, self::DECISION_REMOVE, self::DECISION_NEEDS_REVIEW];
 
     public const COMMENT_MAX = 1000;
 
@@ -55,12 +57,16 @@ class PluginIntegrasipamanAdminReview
     public const KEY_IDLE_DAYS   = 'adminreview_idle_days';
     public const KEY_PERIOD_DAYS = 'adminreview_period_days';
     public const KEY_ROLES       = 'adminreview_admin_roles';
+    public const KEY_GROUPS      = 'adminreview_admin_groups';
 
     public const SETTING_DEFAULTS = [
         self::KEY_IDLE_DAYS   => '90',
         self::KEY_PERIOD_DAYS => '90',
         // JumpServer's built-in system admin role: its name, and its display name.
         self::KEY_ROLES       => 'SystemAdmin, System administrator',
+        // 4.17.0-rc2: JumpServer user groups whose members count as admins too.
+        // Empty by default: group names are the site's own (no seeded values).
+        self::KEY_GROUPS      => '',
     ];
 
     // Flags: what the reviewer must look at. Order = display order.
@@ -74,6 +80,15 @@ class PluginIntegrasipamanAdminReview
     public const FLAG_NEVER_SEEN      = 'fallback_never_seen';
     public const FLAG_DUPLICATE       = 'fallback_duplicate';
     public const FLAG_MANUAL          = 'manual';
+    // 4.17.0-rc3: a fallback admin who is not a JumpServer admin and neither
+    // shared a session nor joined one in the review period.
+    public const FLAG_NO_SHARING      = 'fallback_no_sharing';
+
+    // Notes: shown with the row, not counted as flags ("Only flagged" skips them).
+    // A fallback line is the site's own declaration that the account works as an
+    // admin (through session sharing with the sysadmin team), so not being a
+    // JumpServer admin is expected there (owner, 2026-12-30).
+    public const NOTE_FALLBACK_NOT_JMS_ADMIN = 'fallback_not_jumpserver_admin';
 
     public const SOURCE_GROUP    = 'group';
     public const SOURCE_FALLBACK = 'fallback';
@@ -86,7 +101,7 @@ class PluginIntegrasipamanAdminReview
      * The three settings, validated: days 1..3650, roles a lower-cased list.
      *
      * @param array<string,mixed> $stored glpi_configs values of the plugin context
-     * @return array{idle_days:int, period_days:int, roles:list<string>, roles_text:string}
+     * @return array{idle_days:int, period_days:int, roles:list<string>, roles_text:string, groups:list<string>, groups_text:string}
      */
     public static function settings(array $stored): array
     {
@@ -98,13 +113,16 @@ class PluginIntegrasipamanAdminReview
             return max(1, min(3650, (int) $value));
         };
 
-        $roles_text = trim((string) ($stored[self::KEY_ROLES] ?? self::SETTING_DEFAULTS[self::KEY_ROLES]));
+        $roles_text  = trim((string) ($stored[self::KEY_ROLES] ?? self::SETTING_DEFAULTS[self::KEY_ROLES]));
+        $groups_text = trim((string) ($stored[self::KEY_GROUPS] ?? self::SETTING_DEFAULTS[self::KEY_GROUPS]));
 
         return [
             'idle_days'   => $days($stored[self::KEY_IDLE_DAYS] ?? '', (int) self::SETTING_DEFAULTS[self::KEY_IDLE_DAYS]),
             'period_days' => $days($stored[self::KEY_PERIOD_DAYS] ?? '', (int) self::SETTING_DEFAULTS[self::KEY_PERIOD_DAYS]),
             'roles'       => self::splitRoles($roles_text),
             'roles_text'  => $roles_text,
+            'groups'      => self::splitRoles($groups_text),
+            'groups_text' => $groups_text,
         ];
     }
 
@@ -123,6 +141,18 @@ class PluginIntegrasipamanAdminReview
         }
 
         return implode(', ', $out);
+    }
+
+    /**
+     * A role name reduced for comparison: lower-cased, letters and digits only.
+     * JumpServer shows its built-in role by display name, which differs by
+     * version and language ("System Admin" on PAMAN, "System administrator"
+     * elsewhere), while the role's name is "SystemAdmin". Spaces, "_" and "-"
+     * are therefore ignored, so "System Admin" matches "SystemAdmin" (4.17.0-rc2).
+     */
+    public static function roleKey(string $role): string
+    {
+        return strtolower((string) preg_replace('/[^\p{L}\p{N}]+/u', '', $role));
     }
 
     /** @return list<string> lower-cased, trimmed, unique; commas or new lines separate */
@@ -203,6 +233,26 @@ class PluginIntegrasipamanAdminReview
         return (int) floor(($b - $a) / 86400);
     }
 
+    /**
+     * The decisions a row offers now (4.17.1). An approval still within its
+     * period offers only "Needs review": approving it again would restart the
+     * period without a review, and the history would show approvals twice.
+     * Every other row (never reviewed, due again, to change, to remove,
+     * reopened) offers the three review decisions.
+     *
+     * @param array<string,mixed> $row a build() row
+     * @return list<string>
+     */
+    public static function allowedDecisions(array $row): array
+    {
+        $d = $row['decision'] ?? null;
+        if (is_array($d) && ($d['decision'] ?? '') === self::DECISION_APPROVED && empty($row['due'])) {
+            return [self::DECISION_NEEDS_REVIEW];
+        }
+
+        return [self::DECISION_APPROVED, self::DECISION_CHANGE, self::DECISION_REMOVE];
+    }
+
     /** '' when the decision may be stored, else why not. */
     public static function validateDecision(string $decision, string $comment): string
     {
@@ -210,7 +260,7 @@ class PluginIntegrasipamanAdminReview
             return __('Unknown decision.', 'integrasipaman');
         }
         if ($decision !== self::DECISION_APPROVED && trim($comment) === '') {
-            return __('A comment is required to change or remove an access.', 'integrasipaman');
+            return __('A comment is required for this decision.', 'integrasipaman');
         }
         if (mb_strlen($comment) > self::COMMENT_MAX) {
             return sprintf(__('The comment is longer than %d characters.', 'integrasipaman'), self::COMMENT_MAX);
@@ -368,17 +418,33 @@ class PluginIntegrasipamanAdminReview
                 }
             }
 
+            // 4.17.0-rc3: session sharing in the review period, the evidence for a fallback admin.
+            $sharing = self::sharingOf($data['sharing'] ?? [], $jms_user, $c['login']);
+            $notes   = [];
+
             $role = $account === null ? '' : (string) ($account['system_role'] ?? '');
-            if ($pull_fresh && $account !== null && $settings['roles'] !== []) {
-                $has = false;
+            // 4.17.0-rc2: an admin role, or membership of an admin user group.
+            $jms_groups   = $c['login'] === '' ? [] : ($data['jms_groups'][strtolower($c['login'])] ?? []);
+            $group_keys   = array_map([self::class, 'roleKey'], $settings['groups'] ?? []);
+            $admin_groups = array_values(array_filter($jms_groups, static fn (string $g): bool => in_array(self::roleKey($g), $group_keys, true)));
+            if ($pull_fresh && $account !== null && ($settings['roles'] !== [] || $group_keys !== [])) {
+                $has   = $admin_groups !== [];
+                $wants = array_map([self::class, 'roleKey'], $settings['roles']);
                 foreach (self::splitRoles($role) as $r) {
-                    if (in_array($r, $settings['roles'], true)) {
+                    if (in_array(self::roleKey($r), $wants, true)) {
                         $has = true;
                         break;
                     }
                 }
                 if (!$has) {
-                    $flags[] = self::FLAG_NOT_JMS_ADMIN;
+                    if ($c['source'] === self::SOURCE_FALLBACK) {
+                        $notes[] = self::NOTE_FALLBACK_NOT_JMS_ADMIN;
+                        if ($sharing['shared'] === 0 && $sharing['joined'] === 0) {
+                            $flags[] = self::FLAG_NO_SHARING;
+                        }
+                    } else {
+                        $flags[] = self::FLAG_NOT_JMS_ADMIN;
+                    }
                 }
             }
 
@@ -391,7 +457,8 @@ class PluginIntegrasipamanAdminReview
 
             $decision = $data['decisions'][$jms_user] ?? null;
             $age      = $decision === null ? null : self::daysSince((string) ($decision['date_creation'] ?? ''), $now);
-            $due      = $decision === null || $age === null || $age >= $settings['period_days'];
+            $due      = $decision === null || $age === null || $age >= $settings['period_days']
+                || ($decision['decision'] ?? '') === self::DECISION_NEEDS_REVIEW;
             if (!$due) {
                 $reviewed++;
             }
@@ -403,11 +470,14 @@ class PluginIntegrasipamanAdminReview
                 'jms_present'   => $pull_fresh ? $account !== null : null,
                 'jms_account'   => $account,
                 'jms_role'      => $role,
+                'jms_admin_groups' => $admin_groups,
                 'last_session'  => $last_session,
                 'last_command'  => $last_command,
                 'last_activity' => $last_activity,
                 'lowered'       => (int) ($data['lowered'][$jms_user] ?? 0),
                 'flags'         => $flags,
+                'notes'         => $notes,
+                'sharing'       => $sharing,
                 'decision'      => $decision,
                 'due'           => $due,
             ];
@@ -423,20 +493,100 @@ class PluginIntegrasipamanAdminReview
     }
 
     /** @return array<string,string> flag => label */
-    public static function flagLabels(int $idle_days): array
+    public static function flagLabels(int $idle_days, int $period_days = 90): array
     {
         return [
+            self::FLAG_NO_SHARING    => sprintf(__('Fallback admin: no session sharing in %d days', 'integrasipaman'), $period_days),
             self::FLAG_NOT_IN_JMS    => __('Not in JumpServer', 'integrasipaman'),
             self::FLAG_JMS_DISABLED  => __('Disabled in JumpServer', 'integrasipaman'),
             self::FLAG_JMS_EXPIRED   => __('Expired in JumpServer', 'integrasipaman'),
             self::FLAG_GLPI_INACTIVE => __('GLPI user inactive', 'integrasipaman'),
             self::FLAG_GLPI_DELETED  => __('GLPI user deleted', 'integrasipaman'),
             self::FLAG_IDLE          => sprintf(__('No activity for %d days', 'integrasipaman'), $idle_days),
-            self::FLAG_NOT_JMS_ADMIN => __('Not an admin role in JumpServer', 'integrasipaman'),
+            self::FLAG_NOT_JMS_ADMIN => __('Not an admin in JumpServer (role or group)', 'integrasipaman'),
             self::FLAG_NEVER_SEEN    => __('Fallback line never seen', 'integrasipaman'),
             self::FLAG_DUPLICATE     => __('Fallback duplicate', 'integrasipaman'),
             self::FLAG_MANUAL        => __('Manual override', 'integrasipaman'),
         ];
+    }
+
+    /** @return array<string,string> */
+    public static function noteLabels(): array
+    {
+        return [
+            self::NOTE_FALLBACK_NOT_JMS_ADMIN => __('Admin by the fallback list (not an admin in JumpServer)', 'integrasipaman'),
+        ];
+    }
+
+    /**
+     * Session sharing per account, out of successful joins (4.17.0-rc3).
+     * "shared": sessions the account owned that someone else joined; "joined":
+     * sessions of someone else it joined; "with": the other side, in order.
+     * Keyed by lower-case login when the name carries one in brackets, else by
+     * the lower-case name: owners are JumpServer user strings, joiners are
+     * whatever name the join record gives.
+     *
+     * @param list<array{session_id:string, joiner:string}> $joins
+     * @param array<string,string> $owners session id => owner (JumpServer user string)
+     * @return array<string, array{shared:int, joined:int, with:list<string>}>
+     */
+    public static function sharingCounts(array $joins, array $owners): array
+    {
+        $sessions = [];
+        foreach ($joins as $j) {
+            $sid    = (string) ($j['session_id'] ?? '');
+            $joiner = trim((string) ($j['joiner'] ?? ''));
+            $owner  = trim((string) ($owners[$sid] ?? ''));
+            if ($sid === '' || $joiner === '' || $owner === '' || self::personKey($joiner) === self::personKey($owner)) {
+                continue;
+            }
+            $sessions[$sid]['owner']             = $owner;
+            $sessions[$sid]['joiners'][$joiner]  = true;
+        }
+
+        $out = [];
+        $add = static function (string $who, string $side, string $other) use (&$out): void {
+            $k = self::personKey($who);
+            $out[$k] ??= ['shared' => 0, 'joined' => 0, 'with' => []];
+            $out[$k][$side]++;
+            if (!in_array($other, $out[$k]['with'], true)) {
+                $out[$k]['with'][] = $other;
+            }
+        };
+        foreach ($sessions as $s) {
+            foreach (array_keys($s['joiners']) as $joiner) {
+                $joiner = (string) $joiner;
+                $add($s['owner'], 'shared', $joiner);
+                $add($joiner, 'joined', $s['owner']);
+            }
+            // A session with two joiners counts once as shared.
+            $k = self::personKey($s['owner']);
+            $out[$k]['shared'] -= count($s['joiners']) - 1;
+        }
+
+        return $out;
+    }
+
+    /** A person's key for sharingCounts(): the login in brackets, else the name; lower-case. */
+    public static function personKey(string $who): string
+    {
+        $login = self::loginOf($who);
+
+        return strtolower($login !== '' ? $login : trim($who));
+    }
+
+    /**
+     * @param array<string, array{shared:int, joined:int, with:list<string>}> $sharing
+     * @return array{shared:int, joined:int, with:list<string>}
+     */
+    public static function sharingOf(array $sharing, string $jms_user, string $login): array
+    {
+        $none = ['shared' => 0, 'joined' => 0, 'with' => []];
+        if ($login !== '' && isset($sharing[strtolower($login)])) {
+            return $sharing[strtolower($login)];
+        }
+
+        return $sharing[self::personKey($jms_user)] ?? $none;
     }
 
     /** @return array<string,string> */
@@ -457,6 +607,7 @@ class PluginIntegrasipamanAdminReview
             self::DECISION_APPROVED => __('Access approved', 'integrasipaman'),
             self::DECISION_CHANGE   => __('To change', 'integrasipaman'),
             self::DECISION_REMOVE   => __('To remove', 'integrasipaman'),
+            self::DECISION_NEEDS_REVIEW => __('Needs review', 'integrasipaman'),
         ];
     }
 
@@ -487,7 +638,7 @@ class PluginIntegrasipamanAdminReview
      *
      * @return array<string,mixed>
      */
-    public static function load(PluginIntegrasipamanConnection $connection, string $now): array
+    public static function load(PluginIntegrasipamanConnection $connection, string $now, int $period_days = 90): array
     {
         global $DB;
 
@@ -498,7 +649,7 @@ class PluginIntegrasipamanAdminReview
         $data = [
             'map' => [], 'fallback' => (string) ($rules['jumpserver_admin_users'] ?? ''), 'groups' => [],
             'glpi_users' => [], 'jms' => [], 'pull_date' => '', 'last_session' => [], 'last_command' => [],
-            'lowered' => [], 'decisions' => [],
+            'lowered' => [], 'decisions' => [], 'jms_groups' => [], 'sharing' => [],
         ];
 
         foreach ($DB->request([
@@ -561,6 +712,51 @@ class PluginIntegrasipamanAdminReview
             $data['jms'][strtolower((string) $j['username'])] = $j;
             $data['pull_date'] = max($data['pull_date'], (string) ($j['date_pulled'] ?? ''));
         }
+
+        // 4.17.0-rc2: JumpServer user-group membership, by lower-case login,
+        // for the admin-group setting. Both tables are filled by entitlement_pull.
+        if ($DB->tableExists(PluginIntegrasipamanEntitlement::MEMBERS_TABLE) && $DB->tableExists(PluginIntegrasipamanEntitlement::GROUPS_TABLE)) {
+            foreach ($DB->request([
+                'SELECT'     => ['m.user_login', 'g.name'],
+                'FROM'       => PluginIntegrasipamanEntitlement::MEMBERS_TABLE . ' AS m',
+                'INNER JOIN' => [PluginIntegrasipamanEntitlement::GROUPS_TABLE . ' AS g' => ['ON' => ['m' => 'user_groups_jms_id', 'g' => 'jms_id']]],
+                'WHERE'      => ['m.' . $fk => $cid, 'g.' . $fk => $cid, ['NOT' => ['m.user_login' => '']]] + PluginIntegrasipamanConnection::viewer('m'),
+            ]) as $g) {
+                $data['jms_groups'][strtolower((string) $g['user_login'])][] = (string) $g['name'];
+            }
+        }
+
+        // 4.17.0-rc3: session sharing in the review period - successful joins,
+        // with each session's owner (the one who shared it).
+        $share_since = date('Y-m-d H:i:s', strtotime($now) - max(1, $period_days) * 86400);
+        $joins = [];
+        foreach ($DB->request([
+            'SELECT' => ['session_jms_id', 'status', 'message', 'source_id', 'date_creation', 'username'],
+            'FROM'   => 'glpi_plugin_jumpserver_logs',
+            'WHERE'  => [
+                $fk             => $cid,
+                'event_type'    => PluginIntegrasipamanSessionSharing::EVENT_TYPE_JOIN,
+                'status'        => 'success',
+                ['date_creation' => ['>=', $share_since]],
+            ] + PluginIntegrasipamanConnection::viewer(),
+        ]) as $row) {
+            $join = PluginIntegrasipamanSessionSharing::describeJoin($row);
+            $sid  = (string) ($row['session_jms_id'] ?? '') ?: $join['session_id'];
+            if ($sid !== '' && $join['succeeded']) {
+                $joins[] = ['session_id' => $sid, 'joiner' => $join['joiner']];
+            }
+        }
+        $owners = [];
+        if ($joins !== []) {
+            foreach ($DB->request([
+                'SELECT' => ['jms_id', 'jms_user'],
+                'FROM'   => 'glpi_plugin_jumpserver_sessions',
+                'WHERE'  => [$fk => $cid, 'jms_id' => array_values(array_unique(array_column($joins, 'session_id')))] + PluginIntegrasipamanConnection::viewer(),
+            ]) as $s) {
+                $owners[(string) $s['jms_id']] = (string) ($s['jms_user'] ?? '');
+            }
+        }
+        $data['sharing'] = self::sharingCounts($joins, $owners);
 
         if ($admin_jms !== []) {
             foreach ([

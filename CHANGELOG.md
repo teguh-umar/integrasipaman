@@ -11,6 +11,11 @@ Author: Teguh DHAMAR.
 This changelog starts at 4.11.0. For earlier releases, see the release's deploy checklist in the source repository
 (`docs/vX.Y.Z-deploy-checklist.md`) and its git tag.
 
+## [4.18.0] — 2026-12-31
+
+Final of `4.18.0-rc2` (version only), accepted by the owner: the Vault export page with its two CSV files for
+grcmanager (source PAM), and the metadata-only account pull behind it.
+
 ## [4.18.0-rc2] — 2026-12-30
 
 Plugin code identical to `4.18.0-rc1` (staging PASS on 2026-12-30). Tests only: `entitlement_pull_test.php` and
